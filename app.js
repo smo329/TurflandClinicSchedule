@@ -230,6 +230,12 @@ function renderAuth() {
       ev.preventDefault();
       signIn(userInput.value.trim(), passInput.value);
     });
+    form.classList.add('auth-form');
+    var toggle = el('button', { class: 'secondary auth-toggle', type: 'button', onclick: function () {
+      area.classList.toggle('auth-open');
+      if (area.classList.contains('auth-open')) userInput.focus();
+    } }, ['Editor sign in']);
+    area.appendChild(toggle);
     area.appendChild(form);
   }
 }
@@ -377,8 +383,8 @@ function drawWeek(main, d) {
   var map = assignmentMap(d.assignments);
   main.appendChild(weekToolbar(d.weekStart, function (w) { state.weekStart = w; storeWeek('turfland-week', w); renderWeek(main); }, [
     el('span', { class: 'spacer' }),
-    el('button', { type: 'button', class: 'secondary', onclick: function () { printWeek('landscape'); } }, ['Print Landscape']),
-    el('button', { type: 'button', class: 'secondary', onclick: function () { printWeek('portrait'); } }, ['Print Portrait'])
+    el('button', { type: 'button', class: 'secondary print-btn', onclick: function () { printWeek('landscape'); } }, ['Print Landscape']),
+    el('button', { type: 'button', class: 'secondary print-btn', onclick: function () { printWeek('portrait'); } }, ['Print Portrait'])
   ]));
 
   // half-day notes lookup (jsonb: object keyed variously, or array)
