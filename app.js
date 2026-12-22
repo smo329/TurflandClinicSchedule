@@ -266,7 +266,8 @@ function doSignIn(email, password) {
 function signOut() {
   sb.auth.signOut().then(function () {
     state.user = null; state.profile = null;
-    if (['edit', 'people-editor', 'rotations-editor', 'admin', 'changelog', 'account'].indexOf(state.view) !== -1) state.view = 'week';
+    applyTheme('uk-blue'); // signed-out always shows the default scheme
+    if (['edit', 'people-editor', 'rotations-editor', 'admin', 'changelog', 'account', 'people'].indexOf(state.view) !== -1) state.view = 'week';
     renderAuth(); renderNav(); renderView();
     showMessage('Signed out.', 'ok');
   });
@@ -2272,7 +2273,7 @@ function renderView() {
   }
 }
 function init() {
-  try { applyTheme(localStorage.getItem('turfland-theme') || 'uk-blue'); } catch (e) {}
+  applyTheme('uk-blue');
   if (!configReady) {
     var banner = $('setup-banner');
     banner.hidden = false;
