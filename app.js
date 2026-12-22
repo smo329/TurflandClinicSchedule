@@ -1091,7 +1091,6 @@ function renderProvider(main) {
     el('label', null, ['Status ', statusSel]),
     el('label', null, ['Month ', monthSel])
   ]));
-  card.appendChild(results);
   main.appendChild(card);
 
   // Single-day lookup + totals
@@ -1149,6 +1148,10 @@ function renderProvider(main) {
   ]));
   tools.appendChild(totalsOut);
   main.appendChild(tools);
+  var resultsCard = el('section', { class: 'card' });
+  resultsCard.appendChild(el('h2', { text: 'Schedule' }));
+  resultsCard.appendChild(results);
+  main.appendChild(resultsCard);
   drawResults();
 }
 
