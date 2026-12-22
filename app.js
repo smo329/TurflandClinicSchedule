@@ -1,0 +1,1689 @@
+'use strict';
+/* Turfland Clinic Schedule — vanilla JS SPA, no build step.
+   Public views need no login; editors sign in with username + password
+   (mapped to synthetic email username@turfland.local in Supabase Auth).
+   All data text is rendered via textContent (see el()) — never interpolated
+   into innerHTML. */
+(function () {
+
+// ---------- tiny DOM helper (textContent only for data) ----------
+function el(tag, attrs, children) {
+  var node = document.createElement(tag);
+  if (attrs) {
+    Object.keys(attrs).forEach(function (k) {
+      var v = attrs[k];
+      if (v === null || v === undefined || v === false) return;
+      if (k === 'class') node.className = v;
+      else if (k === 'text') node.textContent = v;
+      else if (k.indexOf('on') === 0 && typeof v === 'function') node.addEventListener(k.slice(2), v);
+      else if (k === 'value') node.value = v;
+      else if (k === 'checked' || k === 'disabled' || k === 'selected' || k === 'hidden') node[k] = !!v;
+      else node.setAttribute(k, v);
+    });
+  }
+  (children || []).forEach(function (c) {
+    if (c === null || c === undefined || c === false) return;
+    node.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+  });
+  return node;
+}
+function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
+function $(id) { return document.getElementById(id); }
+
+// ---------- date helpers (local dates, YYYY-MM-DD strings) ----------
+var DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+var MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function parseISO(s) { var p = String(s).slice(0, 10).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+function toISO(d) {
+  var m = d.getMonth() + 1, day = d.getDate();
+  return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (day < 10 ? '0' : '') + day;
+}
+function addDaysISO(iso, n) { var d = parseISO(iso); d.setDate(d.getDate() + n); return toISO(d); }
+function mondayOfISO(iso) {
+  var d = parseISO(iso); var dow = (d.getDay() + 6) % 7; // Mon=0
+  d.setDate(d.getDate() - dow); return toISO(d);
+}
+function todayISO() { return toISO(new Date()); }
+function fmtDate(iso) { if (!iso) return ''; var d = parseISO(iso); return MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear(); }
+function fmtShort(iso) { var d = parseISO(iso); return MONTHS[d.getMonth()] + ' ' + d.getDate(); }
+function weekdayIdx(iso) { return (parseISO(iso).getDay() + 6) % 7; } // Mon=0..Sun=6
+
+// ---------- state ----------
+var cfg = window.TURFLAND_CONFIG || {};
+var configReady = cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY &&
+  String(cfg.SUPABASE_URL).indexOf('TODO') !== 0 && String(cfg.SUPABASE_ANON_KEY).indexOf('TODO') !== 0;
+var sb = null;
+var state = {
+  view: 'week',
+  people: [], peopleById: {},
+  statuses: [], statusById: {},
+  settings: {},
+  user: null, profile: null,
+  weekStart: mondayOfISO(todayISO()),
+  editWeekStart: mondayOfISO(todayISO()),
+  dismissedSuggestions: {},
+  cacheLoaded: false
+};
+var TEAMS = ['Pink', 'Green', 'Red', 'Blue', 'Purple'];
+var TYPES = ['Resident', 'Faculty', 'APP', 'Social Work', 'PharmD', 'Other'];
+var OUTAGES_FALLBACK = 'https://bit.ly/dfcmCoverageFY27';
+
+function isEditor() { return !!(state.profile && state.profile.active); }
+function isAdmin() { return isEditor() && state.profile.role === 'admin'; }
+function outagesUrl() { return state.settings.outages_url || OUTAGES_FALLBACK; }
+
+function showMessage(text, kind) {
+  var b = $('global-message');
+  if (!text) { b.hidden = true; return; }
+  b.hidden = false;
+  b.className = 'banner' + (kind ? ' banner-' + kind : '');
+  b.textContent = text;
+}
+function errText(e) { return (e && (e.message || e.error_description || e.code)) ? String(e.message || e.error_description || e.code) : String(e || 'Unknown error'); }
+
+// ---------- status / clinic-total logic ----------
+function componentsOf(status) {
+  if (!status) return [];
+  if (Array.isArray(status.components) && status.components.length) return status.components.map(function (c) { return String(c).trim(); });
+  return String(status.name || '').split(',').map(function (c) { return c.trim(); }).filter(Boolean);
+}
+function hasComponent(status, names) {
+  var comps = componentsOf(status).map(function (c) { return c.toLowerCase(); });
+  return names.some(function (n) { return comps.indexOf(n.toLowerCase()) !== -1; });
+}
+var CLINIC_EXCLUSIONS = ['Admin', 'Preceptor', 'Out', 'Inpatient', 'Polk Dalton', 'Shadow/Orient', 'Holiday', 'HOLIDAY', 'FAO'];
+function countsInClinicTotal(person, status) {
+  if (!person || !status) return false;
+  if (person.type === 'Resident') return hasComponent(status, ['Clinic', 'Same Day Clinic']);
+  if (person.type === 'Faculty' || person.type === 'APP') {
+    // clinic-type statuses, excluding by component (settled definition)
+    return !hasComponent(status, CLINIC_EXCLUSIONS);
+  }
+  return false;
+}
+function isClinicStatus(status) { return hasComponent(status, ['Clinic', 'Same Day Clinic']); }
+function isAbsenceStatus(status) {
+  // Derived absences: Out/FAO components (HOLIDAY/Holiday never create absence rows)
+  return hasComponent(status, ['Out', 'FAO']);
+}
+function absenceReason(statusesForPerson) {
+  var hasFao = statusesForPerson.some(function (s) { return hasComponent(s, ['FAO']); });
+  return hasFao ? 'FAO' : 'OUT';
+}
+// Collapse [{date,half}] into text like "Mon–Wed All Day, Thu AM" (dates within one week)
+function collapseAbsenceDates(entries, weekStart) {
+  var byDate = {};
+  entries.forEach(function (e) { byDate[e.date] = byDate[e.date] || {}; byDate[e.date][e.half] = true; });
+  var dates = Object.keys(byDate).sort();
+  var parts = [];
+  var i = 0;
+  while (i < dates.length) {
+    var d = dates[i], h = byDate[d];
+    if (h.AM && h.PM) {
+      var j = i;
+      while (j + 1 < dates.length && addDaysISO(dates[j], 1) === dates[j + 1] && byDate[dates[j + 1]].AM && byDate[dates[j + 1]].PM) j++;
+      var label = DAY_NAMES[weekdayIdx(d)];
+      if (j > i) label += '–' + DAY_NAMES[weekdayIdx(dates[j])];
+      parts.push(label + ' All Day');
+      i = j + 1;
+    } else {
+      parts.push(DAY_NAMES[weekdayIdx(d)] + ' ' + (h.AM ? 'AM' : 'PM'));
+      i++;
+    }
+  }
+  void weekStart;
+  return parts.join(', ');
+}
+function personName(id, raw) {
+  if (id && state.peopleById[id]) return state.peopleById[id].display_name;
+  return raw || '(unknown)';
+}
+function sortPeople(a, b) {
+  var ao = a.sort_order == null ? 9999 : a.sort_order, bo = b.sort_order == null ? 9999 : b.sort_order;
+  if (ao !== bo) return ao - bo;
+  return String(a.sort_name || a.display_name).localeCompare(String(b.sort_name || b.display_name));
+}
+function personActiveInWeek(p, weekStart) {
+  var weekEnd = addDaysISO(weekStart, 4);
+  if (p.start_date && p.start_date > weekEnd) return false;
+  if (p.end_date && p.end_date < weekStart) return false;
+  return true;
+}
+
+// ---------- data loading (cached reference data) ----------
+function loadReferenceData() {
+  return Promise.all([
+    sb.from('people').select('*').order('sort_order', { ascending: true }).limit(1000),
+    sb.from('statuses').select('*').order('sort_order', { ascending: true }).limit(1000),
+    sb.from('settings').select('*').limit(200)
+  ]).then(function (res) {
+    res.forEach(function (r) { if (r.error) throw r.error; });
+    state.people = (res[0].data || []).slice().sort(sortPeople);
+    state.peopleById = {};
+    state.people.forEach(function (p) { state.peopleById[p.id] = p; });
+    state.statuses = res[1].data || [];
+    state.statusById = {};
+    state.statuses.forEach(function (s) { state.statusById[s.id] = s; });
+    state.settings = {};
+    (res[2].data || []).forEach(function (r) { state.settings[r.key] = r.value; });
+    if (state.settings.site_title) {
+      document.title = state.settings.site_title;
+      $('site-title').textContent = state.settings.site_title;
+    }
+    state.cacheLoaded = true;
+  });
+}
+function fetchAssignments(startISO, endISO, personId) {
+  var q = sb.from('assignments').select('*').gte('date', startISO).lte('date', endISO).limit(5000);
+  if (personId) q = q.eq('person_id', personId);
+  return q.then(function (r) { if (r.error) throw r.error; return r.data || []; });
+}
+function assignmentMap(rows) {
+  var map = {};
+  rows.forEach(function (a) { map[a.person_id + '|' + a.date + '|' + a.half] = a; });
+  return map;
+}
+
+// ---------- auth ----------
+function renderAuth() {
+  var area = $('auth-area'); clear(area);
+  if (!configReady) { area.appendChild(el('span', { text: 'Setup pending' })); return; }
+  if (state.user && state.profile) {
+    area.appendChild(el('span', { text: (state.profile.display_name || state.profile.username) + ' (' + state.profile.role + ')' }));
+    area.appendChild(el('button', { class: 'secondary', type: 'button', onclick: signOut }, ['Sign out']));
+  } else if (state.user && !state.profile) {
+    area.appendChild(el('span', { text: 'Signed in — no active editor profile.' }));
+    area.appendChild(el('button', { class: 'secondary', type: 'button', onclick: signOut }, ['Sign out']));
+  } else {
+    var userInput = el('input', { type: 'text', placeholder: 'Username', 'aria-label': 'Username', autocomplete: 'username', required: true });
+    var passInput = el('input', { type: 'password', placeholder: 'Password', 'aria-label': 'Password', autocomplete: 'current-password', required: true });
+    var form = el('form', { 'aria-label': 'Editor sign in' }, [userInput, passInput,
+      el('button', { type: 'submit' }, ['Editor sign in'])]);
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      signIn(userInput.value.trim(), passInput.value);
+    });
+    area.appendChild(form);
+  }
+}
+function signIn(username, password) {
+  if (!username || !password) { showMessage('Enter a username and password.', 'warning'); return; }
+  var email = username.toLowerCase() + '@turfland.local';
+  sb.auth.signInWithPassword({ email: email, password: password }).then(function (r) {
+    if (r.error) throw r.error;
+    showMessage('Signed in.', 'ok');
+    return refreshSession();
+  }).catch(function (e) { showMessage('Sign-in failed: ' + errText(e), 'error'); });
+}
+function signOut() {
+  sb.auth.signOut().then(function () {
+    state.user = null; state.profile = null;
+    if (['edit', 'people-editor', 'rotations-editor', 'admin', 'changelog'].indexOf(state.view) !== -1) state.view = 'week';
+    renderAuth(); renderNav(); renderView();
+    showMessage('Signed out.', 'ok');
+  });
+}
+function loadProfile() {
+  if (!state.user) { state.profile = null; return Promise.resolve(); }
+  return sb.from('profiles').select('*').eq('id', state.user.id).maybeSingle().then(function (r) {
+    if (r.error) throw r.error;
+    if (!r.data || !r.data.active) {
+      state.profile = null;
+      showMessage(r.data ? 'Your editor account is inactive. Contact the admin.' : 'No editor profile found for this account. Contact the admin.', 'warning');
+      return sb.auth.signOut().then(function () { state.user = null; });
+    }
+    state.profile = r.data;
+  }).catch(function (e) {
+    state.profile = null;
+    showMessage('Could not load your editor profile: ' + errText(e), 'error');
+  });
+}
+function refreshSession() {
+  return sb.auth.getSession().then(function (r) {
+    state.user = (r.data && r.data.session && r.data.session.user) || null;
+    return loadProfile();
+  }).then(function () { renderAuth(); renderNav(); renderView(); });
+}
+
+// ---------- navigation ----------
+var PUBLIC_VIEWS = [
+  ['week', 'Week'], ['provider', 'Provider Search'], ['coverage', 'Coverage'], ['people', 'People']
+];
+function navItems() {
+  var items = PUBLIC_VIEWS.slice();
+  if (isEditor()) {
+    items.push(['edit', 'Edit Week'], ['people-editor', 'People Editor'],
+      ['rotations-editor', 'Rotation Blocks'], ['changelog', 'Change Log']);
+  }
+  if (isAdmin()) items.push(['admin', 'Admin']);
+  return items;
+}
+function renderNav() {
+  var nav = $('main-nav'); clear(nav);
+  navItems().forEach(function (item) {
+    var b = el('button', {
+      type: 'button', class: 'nav-btn' + (state.view === item[0] ? ' active' : ''),
+      'aria-current': state.view === item[0] ? 'page' : null,
+      onclick: function () { state.view = item[0]; showMessage(''); renderNav(); renderView(); }
+    }, [item[1]]);
+    nav.appendChild(b);
+  });
+}
+function loadingInto(main, text) { clear(main); main.appendChild(el('p', { class: 'loading', text: text || 'Loading…' })); }
+function errorCard(main, title, e) {
+  clear(main);
+  main.appendChild(el('div', { class: 'card' }, [
+    el('h2', { text: title }),
+    el('p', { class: 'error-text', text: errText(e) }),
+    el('p', { class: 'muted small', text: 'If the database schema/seed has not been applied yet, data will appear once setup is complete.' })
+  ]));
+}
+
+// ---------- Week view ----------
+function weekToolbar(current, onChange, extra) {
+  var dateInput = el('input', { type: 'date', value: current, 'aria-label': 'Pick a date in the week' });
+  dateInput.addEventListener('change', function () { if (dateInput.value) onChange(mondayOfISO(dateInput.value)); });
+  var bar = el('div', { class: 'toolbar no-print' }, [
+    el('button', { type: 'button', class: 'secondary', onclick: function () { onChange(addDaysISO(current, -7)); } }, ['← Prev week']),
+    el('button', { type: 'button', class: 'secondary', onclick: function () { onChange(mondayOfISO(todayISO())); } }, ['This week']),
+    el('button', { type: 'button', class: 'secondary', onclick: function () { onChange(addDaysISO(current, 7)); } }, ['Next week →']),
+    dateInput,
+    el('strong', { text: 'Week of ' + fmtDate(current) + ' – ' + fmtDate(addDaysISO(current, 4)) })
+  ]);
+  (extra || []).forEach(function (n) { bar.appendChild(n); });
+  return bar;
+}
+function printWeek(orientation) {
+  $('print-page-style').textContent = '@page { size: ' + orientation + '; margin: 0.4in; }';
+  window.print();
+}
+function nameList(items) { // items: [{name, tag}]
+  if (!items.length) return el('p', { class: 'muted small', text: '—' });
+  var ul = el('ul', { class: 'plain-list' });
+  items.forEach(function (it) {
+    var li = el('li', null, [it.name]);
+    if (it.tag) li.appendChild(el('span', { class: 'muted small', text: ' (' + it.tag + ')' }));
+    ul.appendChild(li);
+  });
+  return ul;
+}
+function renderWeek(main) {
+  var weekStart = state.weekStart;
+  var weekEnd = addDaysISO(weekStart, 4);
+  loadingInto(main, 'Loading week…');
+  Promise.all([
+    fetchAssignments(weekStart, weekEnd),
+    sb.from('week_notes').select('*').eq('week_start', weekStart).maybeSingle(),
+    sb.from('coverage_notes').select('*').eq('week_start', weekStart).limit(500),
+    sb.from('absences_manual').select('*').eq('week_start', weekStart).order('sort_order').limit(500),
+    sb.from('rotation_blocks').select('*').lte('start_date', weekEnd).gte('end_date', weekStart).order('start_date').limit(20),
+    sb.from('call_schedule').select('*').gte('date', weekStart).lte('date', addDaysISO(weekStart, 6)).order('date').limit(500)
+  ]).then(function (res) {
+    res.forEach(function (r) { if (r && r.error) throw r.error; });
+    var assignments = res[0];
+    var weekNotes = res[1].data || null;
+    var coverageNotes = res[2].data || [];
+    var manualAbsences = res[3].data || [];
+    var blocks = res[4].data || [];
+    var callRows = res[5].data || [];
+    var block = blocks.filter(function (b) { return b.start_date <= weekStart && b.end_date >= weekStart; })[0] || blocks[0] || null;
+    var rotationsPromise = block
+      ? sb.from('rotations').select('*').eq('block_id', block.id).limit(1000)
+      : Promise.resolve({ data: [] });
+    return rotationsPromise.then(function (rr) {
+      if (rr.error) throw rr.error;
+      drawWeek(main, {
+        weekStart: weekStart, assignments: assignments, weekNotes: weekNotes,
+        coverageNotes: coverageNotes, manualAbsences: manualAbsences,
+        block: block, rotations: rr.data || [], callRows: callRows
+      });
+    });
+  }).catch(function (e) { errorCard(main, 'Could not load this week', e); });
+}
+function drawWeek(main, d) {
+  clear(main);
+  var map = assignmentMap(d.assignments);
+  main.appendChild(weekToolbar(d.weekStart, function (w) { state.weekStart = w; renderWeek(main); }, [
+    el('span', { class: 'spacer' }),
+    el('a', { class: 'btn secondary', href: outagesUrl(), target: '_blank', rel: 'noopener' }, ['Outages / coverage ↗']),
+    el('button', { type: 'button', class: 'secondary', onclick: function () { printWeek('landscape'); } }, ['Print landscape']),
+    el('button', { type: 'button', class: 'secondary', onclick: function () { printWeek('portrait'); } }, ['Print portrait'])
+  ]));
+
+  // half-day notes lookup (jsonb: object keyed variously, or array)
+  function halfDayNote(date, half) {
+    var notes = d.weekNotes && d.weekNotes.half_day_notes;
+    if (!notes) return '';
+    if (Array.isArray(notes)) {
+      var hit = notes.filter(function (n) {
+        return n && (n.date === date || n.day === DAY_NAMES[weekdayIdx(date)]) && (!n.half || n.half === half);
+      })[0];
+      return hit ? String(hit.note || hit.text || '') : '';
+    }
+    if (typeof notes === 'object') {
+      var keys = [date + ' ' + half, date + '_' + half, date + half, DAY_NAMES[weekdayIdx(date)] + ' ' + half, half];
+      for (var i = 0; i < keys.length; i++) if (notes[keys[i]]) return String(notes[keys[i]]);
+    }
+    return '';
+  }
+
+  var grid = el('div', { class: 'day-grid' });
+  for (var di = 0; di < 5; di++) {
+    (function (di) {
+      var date = addDaysISO(d.weekStart, di);
+      var card = el('section', { class: 'day-card', 'aria-label': DAY_NAMES[di] + ' ' + fmtDate(date) });
+      card.appendChild(el('h3', { text: DAY_NAMES[di] + ' · ' + fmtDate(date) }));
+      ['AM', 'PM'].forEach(function (half) {
+        var rows = d.assignments.filter(function (a) { return a.date === date && a.half === half; });
+        var total = 0;
+        var teamLists = {}; TEAMS.forEach(function (t) { teamLists[t] = []; });
+        var preceptors = [], socialWork = [], pharmacy = [], specialty = [], inpatient = [];
+        rows.forEach(function (a) {
+          var person = state.peopleById[a.person_id];
+          var status = state.statusById[a.status_id];
+          if (!person || !status) return;
+          if (countsInClinicTotal(person, status)) total++;
+          if (isClinicStatus(status) && person.team && teamLists[person.team] &&
+              ['Resident', 'Faculty', 'APP'].indexOf(person.type) !== -1) {
+            teamLists[person.team].push({ name: person.display_name, tag: person.type, sort: person });
+          }
+          if (hasComponent(status, ['Preceptor'])) preceptors.push({ name: person.display_name, sort: person });
+          if (person.type === 'Social Work' && (isClinicStatus(status) || hasComponent(status, ['Social Work']) || status.category === 'clinic')) {
+            socialWork.push({ name: person.display_name, tag: status.name, sort: person });
+          }
+          if (person.type === 'PharmD' && (isClinicStatus(status) || hasComponent(status, ['Pharmacy', 'PharmD']) || status.category === 'clinic')) {
+            pharmacy.push({ name: person.display_name, tag: status.name, sort: person });
+          }
+          if (hasComponent(status, ['Inpatient'])) inpatient.push({ name: person.display_name, sort: person });
+          var excluded = hasComponent(status, ['Out', 'Admin', 'Holiday', 'HOLIDAY', 'Inpatient', 'Preceptor']);
+          var pureClinic = isClinicStatus(status) && componentsOf(status).every(function (c) {
+            return ['clinic', 'same day clinic'].indexOf(c.toLowerCase()) !== -1;
+          });
+          if (!excluded && !pureClinic && person.type !== 'Social Work' && person.type !== 'PharmD' &&
+              (status.category === 'specialty' || status.category === 'other' || status.category === 'call' || !isClinicStatus(status))) {
+            specialty.push({ name: person.display_name, tag: status.name, sort: person });
+          }
+        });
+        function sorted(list) { return list.sort(function (x, y) { return sortPeople(x.sort, y.sort); }); }
+        var halfDiv = el('div', { class: 'half' });
+        halfDiv.appendChild(el('div', { class: 'half-head' }, [
+          el('h4', { text: half }),
+          el('span', { class: 'clinic-total', text: 'Clinic total: ' + total, 'aria-label': 'Clinic total ' + total })
+        ]));
+        var note = halfDayNote(date, half);
+        if (note) halfDiv.appendChild(el('p', { class: 'small', text: note }));
+        var teamCols = el('div', { class: 'team-cols' });
+        TEAMS.forEach(function (team) {
+          var col = el('div', { class: 'team-col team-' + team });
+          col.appendChild(el('h5', { text: team + ' Team' }));
+          col.appendChild(nameList(sorted(teamLists[team])));
+          teamCols.appendChild(col);
+        });
+        halfDiv.appendChild(teamCols);
+        [['Preceptors', preceptors], ['Social Work', socialWork], ['Pharmacy', pharmacy],
+         ['Specialty / Other', specialty], ['Inpatient', inpatient]].forEach(function (sec) {
+          if (!sec[1].length) return;
+          halfDiv.appendChild(el('p', { class: 'section-label', text: sec[0] }));
+          halfDiv.appendChild(nameList(sorted(sec[1])));
+        });
+        card.appendChild(halfDiv);
+      });
+      grid.appendChild(card);
+    })(di);
+  }
+  main.appendChild(grid);
+
+  // ---- panels ----
+  var panels = el('div', { class: 'panels' });
+  panels.appendChild(absencesPanel(d));
+  panels.appendChild(rotationsPanel(d));
+  panels.appendChild(callPanel(d));
+  panels.appendChild(notesPanel(d));
+  main.appendChild(panels);
+}
+function derivedAbsences(d) {
+  // person_id -> {person, entries:[{date,half}], statuses:[]}
+  var byPerson = {};
+  d.assignments.forEach(function (a) {
+    var status = state.statusById[a.status_id];
+    if (!status || !isAbsenceStatus(status)) return;
+    if (!byPerson[a.person_id]) byPerson[a.person_id] = { person: state.peopleById[a.person_id], entries: [], statuses: [] };
+    byPerson[a.person_id].entries.push({ date: a.date, half: a.half });
+    byPerson[a.person_id].statuses.push(status);
+  });
+  return byPerson;
+}
+function absencesPanel(d) {
+  var card = el('section', { class: 'card' });
+  card.appendChild(el('h2', { text: 'Absences & Coverage' }));
+  var covByPerson = {};
+  d.coverageNotes.forEach(function (c) { covByPerson[c.person_id] = c; });
+  var derived = derivedAbsences(d);
+  var rows = [];
+  Object.keys(derived).forEach(function (pid) {
+    var info = derived[pid];
+    var cov = covByPerson[pid] || {};
+    rows.push({
+      name: info.person ? info.person.display_name : '(unknown)',
+      dates: cov.dates_text || collapseAbsenceDates(info.entries, d.weekStart),
+      note: cov.note_override || absenceReason(info.statuses),
+      coverage: cov.coverage_text || '',
+      sort: info.person
+    });
+    delete covByPerson[pid];
+  });
+  // coverage_notes rows with no derived absence
+  Object.keys(covByPerson).forEach(function (pid) {
+    var cov = covByPerson[pid];
+    if (!cov.coverage_text && !cov.note_override && !cov.dates_text) return;
+    rows.push({
+      name: personName(pid), dates: cov.dates_text || '', note: cov.note_override || '',
+      coverage: cov.coverage_text || '', sort: state.peopleById[pid]
+    });
+  });
+  rows.sort(function (a, b) { return (a.sort && b.sort) ? sortPeople(a.sort, b.sort) : a.name.localeCompare(b.name); });
+  d.manualAbsences.forEach(function (m) {
+    rows.push({ name: m.display_name, dates: m.dates_text || '', note: m.note || '', coverage: m.coverage_text || '' });
+  });
+  if (!rows.length) { card.appendChild(el('p', { class: 'muted', text: 'No absences recorded this week.' })); return card; }
+  var table = el('table', { 'aria-label': 'Absences and coverage' });
+  var thead = el('tr', null, ['Name', 'Dates', 'Note', 'Coverage'].map(function (h) { return el('th', { text: h, scope: 'col' }); }));
+  table.appendChild(thead);
+  rows.forEach(function (r) {
+    table.appendChild(el('tr', null, [r.name, r.dates, r.note, r.coverage].map(function (v) { return el('td', { text: v || '' }); })));
+  });
+  card.appendChild(el('div', { class: 'table-wrap' }, [table]));
+  return card;
+}
+function rotationsPanel(d) {
+  var card = el('section', { class: 'card' });
+  card.appendChild(el('h2', { text: 'Rotations This Block' }));
+  if (!d.block) { card.appendChild(el('p', { class: 'muted', text: 'No rotation block covers this week.' })); return card; }
+  card.appendChild(el('p', { class: 'muted small', text: (d.block.label || d.block.header || 'Block') + ' · ' + fmtDate(d.block.start_date) + ' – ' + fmtDate(d.block.end_date) }));
+  if (!d.rotations.length) { card.appendChild(el('p', { class: 'muted', text: 'No rotations recorded for this block.' })); return card; }
+  var rows = d.rotations.slice().sort(function (a, b) {
+    return personName(a.person_id, a.person_raw).localeCompare(personName(b.person_id, b.person_raw));
+  });
+  var table = el('table', { 'aria-label': 'Rotations this block' });
+  table.appendChild(el('tr', null, [el('th', { text: 'Person', scope: 'col' }), el('th', { text: 'Rotation', scope: 'col' })]));
+  rows.forEach(function (r) {
+    table.appendChild(el('tr', null, [
+      el('td', { text: personName(r.person_id, r.person_raw) }),
+      el('td', { text: (r.rotation_text || '') + (r.kind ? ' (' + r.kind + ')' : '') })
+    ]));
+  });
+  card.appendChild(el('div', { class: 'table-wrap' }, [table]));
+  return card;
+}
+function callPanel(d) {
+  var card = el('section', { class: 'card' });
+  card.appendChild(el('h2', { text: 'Call Schedule This Week' }));
+  if (!d.callRows.length) { card.appendChild(el('p', { class: 'muted', text: 'No call entries this week.' })); return card; }
+  var kinds = ['Pediatrics OP', 'Prenatal', 'HS Call', 'Backup', 'OB Call'];
+  var seen = {};
+  kinds.concat(d.callRows.map(function (r) { return r.kind; })).forEach(function (kind) {
+    if (seen[kind]) return; seen[kind] = true;
+    var rows = d.callRows.filter(function (r) { return r.kind === kind; });
+    if (!rows.length) return;
+    card.appendChild(el('h3', { text: kind }));
+    card.appendChild(nameList(rows.map(function (r) {
+      return { name: DAY_NAMES[weekdayIdx(r.date)] + ' ' + fmtShort(r.date) + ' — ' + personName(r.person_id, r.person_raw) };
+    })));
+  });
+  return card;
+}
+function notesPanel(d) {
+  var card = el('section', { class: 'card' });
+  card.appendChild(el('h2', { text: 'Week Notes' }));
+  var wn = d.weekNotes;
+  var any = false;
+  if (wn && wn.clinic_notes) { any = true; card.appendChild(el('h3', { text: 'Clinic notes' })); card.appendChild(el('p', { text: wn.clinic_notes })); }
+  if (wn && wn.residents_notes) { any = true; card.appendChild(el('h3', { text: 'Residents notes' })); card.appendChild(el('p', { text: wn.residents_notes })); }
+  if (wn && wn.stray_notes) {
+    var stray = Array.isArray(wn.stray_notes) ? wn.stray_notes : [wn.stray_notes];
+    var texts = stray.map(function (s) { return typeof s === 'string' ? s : (s && (s.note || s.text)) || ''; }).filter(Boolean);
+    if (texts.length) {
+      any = true; card.appendChild(el('h3', { text: 'Other notes' }));
+      card.appendChild(nameList(texts.map(function (t) { return { name: t }; })));
+    }
+  }
+  if (!any) card.appendChild(el('p', { class: 'muted', text: 'No week notes.' }));
+  card.appendChild(el('p', null, [
+    el('a', { href: outagesUrl(), target: '_blank', rel: 'noopener' }, ['Outages / coverage sheet ↗'])
+  ]));
+  return card;
+}
+
+// ---------- Provider Search ----------
+function personSelect(id, includeBlank) {
+  var sel = el('select', { id: id, 'aria-label': 'Select a person' });
+  if (includeBlank) sel.appendChild(el('option', { value: '', text: '— Select person —' }));
+  state.people.filter(function (p) { return p.active !== false; }).forEach(function (p) {
+    sel.appendChild(el('option', { value: p.id, text: p.display_name + (p.type ? ' · ' + p.type : '') }));
+  });
+  return sel;
+}
+function renderProvider(main) {
+  clear(main);
+  var card = el('section', { class: 'card' });
+  card.appendChild(el('h2', { text: 'Provider Search' }));
+  var search = el('input', { type: 'search', placeholder: 'Search name…', 'aria-label': 'Search people by name' });
+  var sel = personSelect('provider-person', true);
+  var statusSel = el('select', { 'aria-label': 'Filter by status' });
+  statusSel.appendChild(el('option', { value: '', text: 'All statuses' }));
+  state.statuses.filter(function (s) { return s.active !== false; }).forEach(function (s) {
+    statusSel.appendChild(el('option', { value: s.id, text: s.name }));
+  });
+  var monthSel = el('select', { 'aria-label': 'Filter by month' });
+  monthSel.appendChild(el('option', { value: '', text: 'All months' }));
+  var now = new Date();
+  for (var i = -12; i <= 12; i++) {
+    var d = new Date(now.getFullYear(), now.getMonth() + i, 1);
+    var val = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    monthSel.appendChild(el('option', { value: val, text: MONTHS[d.getMonth()] + ' ' + d.getFullYear() }));
+  }
+  var results = el('div', { 'aria-live': 'polite' });
+  var currentRows = [];
+
+  function drawResults() {
+    clear(results);
+    if (!sel.value) { results.appendChild(el('p', { class: 'muted', text: 'Choose a person to see their schedule.' })); return; }
+    var rows = currentRows.filter(function (a) {
+      if (statusSel.value && String(a.status_id) !== statusSel.value) return false;
+      if (monthSel.value && a.date.slice(0, 7) !== monthSel.value) return false;
+      return true;
+    });
+    if (!rows.length) { results.appendChild(el('p', { class: 'muted', text: 'No half-days match.' })); return; }
+    var byMonth = {};
+    rows.forEach(function (a) { var m = a.date.slice(0, 7); (byMonth[m] = byMonth[m] || []).push(a); });
+    var grid = el('div', { class: 'month-grid' });
+    Object.keys(byMonth).sort().forEach(function (m) {
+      var parts = m.split('-');
+      var mCard = el('section', { class: 'card' });
+      mCard.appendChild(el('h3', { text: MONTHS[+parts[1] - 1] + ' ' + parts[0] }));
+      var byDate = {};
+      byMonth[m].forEach(function (a) { (byDate[a.date] = byDate[a.date] || {})[a.half] = a; });
+      var table = el('table', { 'aria-label': 'Schedule for ' + m });
+      table.appendChild(el('tr', null, ['Date', 'AM', 'PM'].map(function (h) { return el('th', { text: h, scope: 'col' }); })));
+      Object.keys(byDate).sort().forEach(function (date) {
+        var tr = el('tr');
+        tr.appendChild(el('td', { text: DAY_NAMES[weekdayIdx(date)] + ' ' + fmtShort(date) }));
+        ['AM', 'PM'].forEach(function (half) {
+          var a = byDate[date][half];
+          var td = el('td');
+          if (a) {
+            var st = state.statusById[a.status_id];
+            var chip = el('span', { class: 'status-chip', text: st ? st.name : '(status)' });
+            if (st && st.color) chip.style.borderColor = st.color;
+            td.appendChild(chip);
+            if (a.note) td.appendChild(el('span', { class: 'muted small', text: ' ' + a.note }));
+          }
+          tr.appendChild(td);
+        });
+        table.appendChild(tr);
+      });
+      mCard.appendChild(el('div', { class: 'table-wrap' }, [table]));
+      grid.appendChild(mCard);
+    });
+    results.appendChild(grid);
+  }
+  function loadPerson() {
+    if (!sel.value) { currentRows = []; drawResults(); return; }
+    clear(results); results.appendChild(el('p', { class: 'loading', text: 'Loading…' }));
+    sb.from('assignments').select('*').eq('person_id', sel.value).order('date').limit(3000)
+      .then(function (r) {
+        if (r.error) throw r.error;
+        currentRows = r.data || []; drawResults();
+      }).catch(function (e) { clear(results); results.appendChild(el('p', { class: 'error-text', text: errText(e) })); });
+  }
+  search.addEventListener('input', function () {
+    var q = search.value.trim().toLowerCase();
+    Array.prototype.forEach.call(sel.options, function (opt) {
+      if (!opt.value) return;
+      opt.hidden = q && opt.textContent.toLowerCase().indexOf(q) === -1;
+    });
+    var firstVisible = Array.prototype.filter.call(sel.options, function (o) { return o.value && !o.hidden; })[0];
+    if (q && firstVisible) { sel.value = firstVisible.value; loadPerson(); }
+  });
+  sel.addEventListener('change', loadPerson);
+  statusSel.addEventListener('change', drawResults);
+  monthSel.addEventListener('change', drawResults);
+
+  card.appendChild(el('div', { class: 'toolbar' }, [
+    el('label', null, ['Search ', search]),
+    el('label', null, ['Person ', sel]),
+    el('label', null, ['Status ', statusSel]),
+    el('label', null, ['Month ', monthSel])
+  ]));
+  card.appendChild(results);
+  main.appendChild(card);
+
+  // Single-day lookup + totals
+  var tools = el('section', { class: 'card' });
+  tools.appendChild(el('h2', { text: 'Single-Day Lookup & Half-Day Totals' }));
+  var dayInput = el('input', { type: 'date', value: todayISO(), 'aria-label': 'Lookup date' });
+  var dayOut = el('p', { 'aria-live': 'polite' });
+  var fromInput = el('input', { type: 'date', value: addDaysISO(todayISO(), -90), 'aria-label': 'Totals from date' });
+  var toInput = el('input', { type: 'date', value: addDaysISO(todayISO(), 90), 'aria-label': 'Totals to date' });
+  var totalsOut = el('div', { 'aria-live': 'polite' });
+  function needPerson() {
+    if (!sel.value) { showMessage('Choose a person first.', 'warning'); return false; }
+    return true;
+  }
+  tools.appendChild(el('div', { class: 'toolbar' }, [
+    el('label', null, ['Date ', dayInput]),
+    el('button', { type: 'button', onclick: function () {
+      if (!needPerson() || !dayInput.value) return;
+      dayOut.textContent = 'Loading…';
+      sb.from('assignments').select('*').eq('person_id', sel.value).eq('date', dayInput.value).limit(10)
+        .then(function (r) {
+          if (r.error) throw r.error;
+          var byHalf = {};
+          (r.data || []).forEach(function (a) { byHalf[a.half] = state.statusById[a.status_id]; });
+          dayOut.textContent = personName(sel.value) + ' on ' + fmtDate(dayInput.value) + ': AM ' +
+            (byHalf.AM ? byHalf.AM.name : '(blank)') + ' · PM ' + (byHalf.PM ? byHalf.PM.name : '(blank)');
+        }).catch(function (e) { dayOut.textContent = 'Error: ' + errText(e); });
+    } }, ['Look up'])
+  ]));
+  tools.appendChild(dayOut);
+  tools.appendChild(el('div', { class: 'toolbar' }, [
+    el('label', null, ['From ', fromInput]),
+    el('label', null, ['To ', toInput]),
+    el('button', { type: 'button', onclick: function () {
+      if (!needPerson()) return;
+      clear(totalsOut); totalsOut.appendChild(el('p', { class: 'loading', text: 'Loading…' }));
+      fetchAssignments(fromInput.value, toInput.value, sel.value).then(function (rows) {
+        var counts = {};
+        rows.forEach(function (a) {
+          var st = state.statusById[a.status_id];
+          var name = st ? st.name : '(status)';
+          counts[name] = (counts[name] || 0) + 1;
+        });
+        clear(totalsOut);
+        var names = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; });
+        if (!names.length) { totalsOut.appendChild(el('p', { class: 'muted', text: 'No half-days in that range.' })); return; }
+        var table = el('table', { 'aria-label': 'Half-day totals by status' });
+        table.appendChild(el('tr', null, [el('th', { text: 'Status', scope: 'col' }), el('th', { text: 'Half-days', scope: 'col' })]));
+        names.forEach(function (n) {
+          table.appendChild(el('tr', null, [el('td', { text: n }), el('td', { text: String(counts[n]) })]));
+        });
+        totalsOut.appendChild(el('div', { class: 'table-wrap' }, [table]));
+      }).catch(function (e) { clear(totalsOut); totalsOut.appendChild(el('p', { class: 'error-text', text: errText(e) })); });
+    } }, ['Totals by status'])
+  ]));
+  tools.appendChild(totalsOut);
+  main.appendChild(tools);
+  drawResults();
+}
+
+// ---------- Coverage search ----------
+function renderCoverage(main) {
+  clear(main);
+  var card = el('section', { class: 'card' });
+  card.appendChild(el('h2', { text: 'Coverage Search' }));
+  card.appendChild(el('p', { class: 'muted', text: 'Search who covered (coverage text) or who was covered for. Coverage text is shown verbatim.' }));
+  var input = el('input', { type: 'search', placeholder: 'e.g. Heiman', 'aria-label': 'Search coverage' });
+  var out = el('div', { 'aria-live': 'polite' });
+  function run() {
+    var q = input.value.trim();
+    if (!q) { clear(out); out.appendChild(el('p', { class: 'muted', text: 'Enter a name to search.' })); return; }
+    clear(out); out.appendChild(el('p', { class: 'loading', text: 'Searching…' }));
+    var like = '%' + q.replace(/[%_,()]/g, '') + '%';
+    var matchedPeople = state.people.filter(function (p) {
+      return p.display_name.toLowerCase().indexOf(q.toLowerCase()) !== -1 ||
+        String(p.sort_name || '').toLowerCase().indexOf(q.toLowerCase()) !== -1;
+    });
+    var queries = [
+      sb.from('coverage_notes').select('*').ilike('coverage_text', like).order('week_start').limit(200),
+      sb.from('absences_manual').select('*').or('coverage_text.ilike.' + like + ',display_name.ilike.' + like).order('week_start').limit(200)
+    ];
+    if (matchedPeople.length) {
+      queries.push(sb.from('coverage_notes').select('*')
+        .in('person_id', matchedPeople.map(function (p) { return p.id; })).order('week_start').limit(200));
+    }
+    Promise.all(queries).then(function (res) {
+      res.forEach(function (r) { if (r.error) throw r.error; });
+      var seen = {}, entries = [];
+      (res[0].data || []).concat(res[2] ? res[2].data || [] : []).forEach(function (c) {
+        var key = c.person_id + '|' + c.week_start;
+        if (seen[key]) return; seen[key] = true;
+        entries.push({
+          week_start: c.week_start, person_id: c.person_id,
+          coveredFor: personName(c.person_id), dates_text: c.dates_text || '',
+          note: c.note_override || '', coverage: c.coverage_text || ''
+        });
+      });
+      (res[1].data || []).forEach(function (m) {
+        entries.push({
+          week_start: m.week_start, person_id: null, coveredFor: m.display_name,
+          dates_text: m.dates_text || '', note: m.note || '', coverage: m.coverage_text || ''
+        });
+      });
+      entries.sort(function (a, b) { return String(a.week_start).localeCompare(String(b.week_start)); });
+      // Derived absence dates/half-days from structured assignments (never parse text)
+      var personIds = [];
+      entries.forEach(function (e) { if (e.person_id && personIds.indexOf(e.person_id) === -1) personIds.push(e.person_id); });
+      var derivedPromise = personIds.length
+        ? sb.from('assignments').select('*').in('person_id', personIds).limit(5000)
+        : Promise.resolve({ data: [] });
+      return derivedPromise.then(function (rr) {
+        if (rr.error) throw rr.error;
+        var absByKey = {};
+        (rr.data || []).forEach(function (a) {
+          var st = state.statusById[a.status_id];
+          if (!st || !isAbsenceStatus(st)) return;
+          var key = a.person_id + '|' + mondayOfISO(a.date);
+          (absByKey[key] = absByKey[key] || []).push({ date: a.date, half: a.half });
+        });
+        var totalHalfDays = 0;
+        entries.forEach(function (e) {
+          var abs = e.person_id ? (absByKey[e.person_id + '|' + e.week_start] || []) : [];
+          e.derivedDates = abs.length ? collapseAbsenceDates(abs, e.week_start) : '';
+          e.halfDays = abs.length;
+          var isMatchedPerson = matchedPeople.some(function (p) { return p.id === e.person_id; });
+          if (isMatchedPerson) totalHalfDays += Math.max(0, abs.length);
+        });
+        clear(out);
+        out.appendChild(el('p', null, [
+          el('strong', { text: entries.length + ' coverage entr' + (entries.length === 1 ? 'y' : 'ies') + ' found.' }),
+          matchedPeople.length
+            ? el('span', { text: ' Derived absence half-days for matched covered-for person(s): ' + totalHalfDays + '.' })
+            : el('span', { text: '' })
+        ]));
+        if (!entries.length) return;
+        var table = el('table', { 'aria-label': 'Coverage results' });
+        table.appendChild(el('tr', null, ['Week', 'Covered for', 'Dates', 'Note', 'Coverage'].map(function (h) {
+          return el('th', { text: h, scope: 'col' });
+        })));
+        entries.forEach(function (e) {
+          table.appendChild(el('tr', null, [
+            el('td', { text: fmtDate(e.week_start) }),
+            el('td', { text: e.coveredFor }),
+            el('td', { text: e.dates_text || e.derivedDates || '' }),
+            el('td', { text: e.note }),
+            el('td', { text: e.coverage })
+          ]));
+        });
+        out.appendChild(el('div', { class: 'table-wrap' }, [table]));
+      });
+    }).catch(function (e) { clear(out); out.appendChild(el('p', { class: 'error-text', text: errText(e) })); });
+  }
+  input.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') run(); });
+  card.appendChild(el('div', { class: 'toolbar' }, [
+    el('label', null, ['Search ', input]),
+    el('button', { type: 'button', onclick: run }, ['Search'])
+  ]));
+  card.appendChild(out);
+  main.appendChild(card);
+}
+
+// ---------- People directory ----------
+function renderPeople(main) {
+  clear(main);
+  var card = el('section', { class: 'card' });
+  card.appendChild(el('h2', { text: 'People Directory' }));
+  var search = el('input', { type: 'search', placeholder: 'Search name…', 'aria-label': 'Search people' });
+  var typeSel = el('select', { 'aria-label': 'Filter by type' });
+  typeSel.appendChild(el('option', { value: '', text: 'All types' }));
+  TYPES.forEach(function (t) { typeSel.appendChild(el('option', { value: t, text: t })); });
+  var teamSel = el('select', { 'aria-label': 'Filter by team' });
+  teamSel.appendChild(el('option', { value: '', text: 'All teams' }));
+  TEAMS.forEach(function (t) { teamSel.appendChild(el('option', { value: t, text: t })); });
+  var out = el('div');
+  function draw() {
+    clear(out);
+    var q = search.value.trim().toLowerCase();
+    var rows = state.people.filter(function (p) {
+      if (typeSel.value && p.type !== typeSel.value) return false;
+      if (teamSel.value && p.team !== teamSel.value) return false;
+      if (q && (p.display_name + ' ' + (p.sort_name || '')).toLowerCase().indexOf(q) === -1) return false;
+      return true;
+    });
+    var table = el('table', { 'aria-label': 'People directory' });
+    table.appendChild(el('tr', null, ['Name', 'Type', 'Team', 'PGY', 'Start', 'End', 'Active'].map(function (h) {
+      return el('th', { text: h, scope: 'col' });
+    })));
+    rows.forEach(function (p) {
+      table.appendChild(el('tr', null, [
+        el('td', { text: p.display_name }),
+        el('td', { text: p.type || '' }),
+        el('td', { text: p.team || p.team_raw || '' }),
+        el('td', { text: p.pgy == null ? '' : String(p.pgy) }),
+        el('td', { text: p.start_date ? fmtDate(p.start_date) : '' }),
+        el('td', { text: p.end_date ? fmtDate(p.end_date) : '' }),
+        el('td', { text: p.active === false ? 'No' : 'Yes' })
+      ]));
+    });
+    out.appendChild(el('p', { class: 'muted small', text: rows.length + ' people' }));
+    out.appendChild(el('div', { class: 'table-wrap' }, [table]));
+  }
+  [search, typeSel, teamSel].forEach(function (n) { n.addEventListener('input', draw); n.addEventListener('change', draw); });
+  card.appendChild(el('div', { class: 'toolbar' }, [
+    el('label', null, ['Search ', search]),
+    el('label', null, ['Type ', typeSel]),
+    el('label', null, ['Team ', teamSel])
+  ]));
+  card.appendChild(out);
+  main.appendChild(card);
+  draw();
+}
+
+// ---------- Edit Week ----------
+function statusSelect(currentId, ariaLabel) {
+  var sel = el('select', { 'aria-label': ariaLabel });
+  sel.appendChild(el('option', { value: '', text: '—' }));
+  state.statuses.filter(function (s) { return s.active !== false || String(s.id) === String(currentId); })
+    .forEach(function (s) {
+      sel.appendChild(el('option', { value: s.id, text: s.name, selected: String(s.id) === String(currentId) }));
+    });
+  if (currentId) sel.value = currentId;
+  return sel;
+}
+function upsertAssignment(personId, date, half, statusId, source) {
+  if (!statusId) {
+    return sb.from('assignments').delete()
+      .eq('person_id', personId).eq('date', date).eq('half', half)
+      .then(function (r) { if (r.error) throw r.error; });
+  }
+  return sb.from('assignments').upsert({
+    person_id: personId, date: date, half: half, status_id: statusId,
+    source: source || 'editor',
+    updated_by: state.user ? state.user.id : null,
+    updated_at: new Date().toISOString()
+  }, { onConflict: 'person_id,date,half' }).then(function (r) { if (r.error) throw r.error; });
+}
+function fm3PrepDay(startISO) {
+  // Settled rule: Mon->prior Fri, Tue->prior Fri, Wed-Fri->-2d, Sat->Tue, Sun->Fri
+  var dow = parseISO(startISO).getDay(); // Sun=0
+  var back = { 0: 2, 1: 3, 2: 4, 3: 2, 4: 2, 5: 2, 6: 4 }[dow];
+  return addDaysISO(startISO, -back);
+}
+function renderEditWeek(main) {
+  var weekStart = state.editWeekStart;
+  var weekEnd = addDaysISO(weekStart, 4);
+  loadingInto(main, 'Loading editor…');
+  Promise.all([
+    fetchAssignments(weekStart, weekEnd),
+    sb.from('week_notes').select('*').eq('week_start', weekStart).maybeSingle(),
+    sb.from('coverage_notes').select('*').eq('week_start', weekStart).limit(500),
+    sb.from('absences_manual').select('*').eq('week_start', weekStart).order('sort_order').limit(500),
+    sb.from('call_schedule').select('*').eq('kind', 'HS Call').eq('date', addDaysISO(weekStart, -1)).limit(50),
+    sb.from('fm3_blocks').select('*').gte('start_date', weekStart).lte('start_date', addDaysISO(weekStart, 10)).limit(100)
+  ]).then(function (res) {
+    res.forEach(function (r) { if (r && r.error) throw r.error; });
+    drawEditWeek(main, {
+      weekStart: weekStart, assignments: res[0], weekNotes: res[1].data || null,
+      coverageNotes: res[2].data || [], manualAbsences: res[3].data || [],
+      hsCall: res[4].data || [], fm3: res[5].data || []
+    });
+  }).catch(function (e) { errorCard(main, 'Could not load the editor', e); });
+}
+function drawEditWeek(main, d) {
+  clear(main);
+  var map = assignmentMap(d.assignments);
+  var statusLine = el('p', { class: 'small', 'aria-live': 'polite', text: '' });
+  main.appendChild(el('h2', { text: 'Edit Week' }));
+  main.appendChild(weekToolbar(d.weekStart, function (w) { state.editWeekStart = w; renderEditWeek(main); }));
+  main.appendChild(statusLine);
+
+  // Auto-rule suggestions (fill blanks only, never overwrite)
+  var outStatus = state.statuses.filter(function (s) { return s.name === 'Out'; })[0];
+  var suggestions = [];
+  d.hsCall.forEach(function (c) {
+    if (!c.person_id) return;
+    suggestions.push({
+      key: 'hs|' + c.person_id + '|' + d.weekStart, person_id: c.person_id, date: d.weekStart,
+      label: personName(c.person_id, c.person_raw) + ' — Out Mon ' + fmtShort(d.weekStart) + ' AM/PM (post HS call ' + fmtShort(c.date) + ')',
+      note: 'OUT - Post HS Call', source: 'auto_ob'
+    });
+  });
+  d.fm3.forEach(function (f) {
+    if (!f.person_id || !f.start_date) return;
+    var prep = fm3PrepDay(f.start_date);
+    if (prep < d.weekStart || prep > addDaysISO(d.weekStart, 4)) return;
+    suggestions.push({
+      key: 'fm3|' + f.person_id + '|' + prep, person_id: f.person_id, date: prep,
+      label: personName(f.person_id, f.person_raw) + ' — Out ' + DAY_NAMES[weekdayIdx(prep)] + ' ' + fmtShort(prep) +
+        ' AM/PM (FM3 prep, block starts ' + fmtShort(f.start_date) + ')',
+      note: 'OUT - FM3', source: 'auto_fm3'
+    });
+  });
+  suggestions = suggestions.filter(function (s) {
+    if (state.dismissedSuggestions[s.key]) return false;
+    return !map[s.person_id + '|' + s.date + '|AM'] || !map[s.person_id + '|' + s.date + '|PM'];
+  });
+  if (suggestions.length && outStatus) {
+    var sugCard = el('section', { class: 'card' });
+    sugCard.appendChild(el('h3', { text: 'Auto-rule suggestions (blank cells only)' }));
+    suggestions.forEach(function (s) {
+      var row = el('div', { class: 'suggestion' }, [
+        el('span', { text: s.label }),
+        el('span', null, [
+          el('button', { type: 'button', onclick: function () {
+            var jobs = ['AM', 'PM'].filter(function (half) { return !map[s.person_id + '|' + s.date + '|' + half]; })
+              .map(function (half) { return upsertAssignment(s.person_id, s.date, half, outStatus.id, s.source); });
+            Promise.all(jobs).then(function () {
+              return sb.from('coverage_notes').select('*')
+                .eq('person_id', s.person_id).eq('week_start', d.weekStart).maybeSingle();
+            }).then(function (r) {
+              if (r.error) throw r.error;
+              if (r.data && r.data.note_override) return null;
+              return sb.from('coverage_notes').upsert({
+                person_id: s.person_id, week_start: d.weekStart,
+                coverage_text: r.data ? r.data.coverage_text : null,
+                dates_text: r.data ? r.data.dates_text : null,
+                note_override: s.note
+              }, { onConflict: 'person_id,week_start' }).then(function (rr) { if (rr.error) throw rr.error; });
+            }).then(function () {
+              showMessage('Applied: ' + s.label, 'ok');
+              renderEditWeek(main);
+            }).catch(function (e) { showMessage('Could not apply suggestion: ' + errText(e), 'error'); });
+          } }, ['Apply']),
+          ' ',
+          el('button', { type: 'button', class: 'secondary', onclick: function () {
+            state.dismissedSuggestions[s.key] = true; row.remove();
+          } }, ['Dismiss'])
+        ])
+      ]);
+      sugCard.appendChild(row);
+    });
+    main.appendChild(sugCard);
+  }
+
+  // Apply defaults
+  var showAll = el('input', { type: 'checkbox', id: 'edit-show-all', 'aria-label': 'Show all people regardless of start/end dates' });
+  var gridWrap = el('div');
+  function drawGrid() {
+    clear(gridWrap);
+    var people = state.people.filter(function (p) {
+      if (p.active === false && !showAll.checked) return false;
+      return showAll.checked || personActiveInWeek(p, d.weekStart);
+    }).slice().sort(function (a, b) {
+      var ta = TYPES.indexOf(a.type), tb = TYPES.indexOf(b.type);
+      if (ta !== tb) return ta - tb;
+      var ga = a.team || a.team_raw || '', gb = b.team || b.team_raw || '';
+      if (ga !== gb) return ga.localeCompare(gb);
+      return sortPeople(a, b);
+    });
+    var table = el('table', { class: 'edit-grid', 'aria-label': 'Edit week grid' });
+    var head = el('tr', null, [el('th', { text: 'Person', scope: 'col' })]);
+    for (var di = 0; di < 5; di++) {
+      ['AM', 'PM'].forEach(function (half) {
+        head.appendChild(el('th', { scope: 'col', text: DAY_NAMES[di] + ' ' + fmtShort(addDaysISO(d.weekStart, di)) + ' ' + half }));
+      });
+    }
+    table.appendChild(head);
+    var lastGroup = null;
+    people.forEach(function (person) {
+      var group = person.type + (person.team ? ' · ' + person.team : (person.team_raw ? ' · ' + person.team_raw : ''));
+      if (group !== lastGroup) {
+        lastGroup = group;
+        var gr = el('tr', { class: 'group-row' });
+        var td = el('td', { text: group }); td.colSpan = 11;
+        gr.appendChild(td); table.appendChild(gr);
+      }
+      var tr = el('tr');
+      tr.appendChild(el('td', { text: person.display_name }));
+      for (var di2 = 0; di2 < 5; di2++) {
+        (function (di2) {
+          ['AM', 'PM'].forEach(function (half) {
+            var date = addDaysISO(d.weekStart, di2);
+            var existing = map[person.id + '|' + date + '|' + half];
+            var sel = statusSelect(existing ? existing.status_id : '',
+              person.display_name + ' ' + DAY_NAMES[di2] + ' ' + half + ' status');
+            sel.addEventListener('change', function () {
+              sel.disabled = true;
+              statusLine.textContent = 'Saving ' + person.display_name + ' ' + DAY_NAMES[di2] + ' ' + half + '…';
+              upsertAssignment(person.id, date, half, sel.value || null, 'editor').then(function () {
+                sel.disabled = false;
+                sel.classList.add('cell-saved'); sel.classList.remove('cell-error');
+                statusLine.textContent = 'Saved ' + person.display_name + ' ' + DAY_NAMES[di2] + ' ' + half + '.';
+                if (sel.value) map[person.id + '|' + date + '|' + half] = { person_id: person.id, date: date, half: half, status_id: sel.value };
+                else delete map[person.id + '|' + date + '|' + half];
+              }).catch(function (e) {
+                sel.disabled = false;
+                sel.classList.add('cell-error');
+                statusLine.textContent = 'Save failed: ' + errText(e);
+              });
+            });
+            tr.appendChild(el('td', null, [sel]));
+          });
+        })(di2);
+      }
+      table.appendChild(tr);
+    });
+    gridWrap.appendChild(el('div', { class: 'edit-grid-wrap' }, [table]));
+  }
+  showAll.addEventListener('change', drawGrid);
+  main.appendChild(el('div', { class: 'toolbar' }, [
+    el('label', null, [showAll, ' Show all people (ignore start/end dates)']),
+    el('button', { type: 'button', class: 'secondary', onclick: function () {
+      sb.from('default_patterns').select('*').limit(2000).then(function (r) {
+        if (r.error) throw r.error;
+        var jobs = [];
+        (r.data || []).forEach(function (p) {
+          if (p.weekday < 1 || p.weekday > 5) return;
+          var date = addDaysISO(d.weekStart, p.weekday - 1);
+          if (!map[p.person_id + '|' + date + '|' + p.half]) {
+            jobs.push({ person_id: p.person_id, date: date, half: p.half, status_id: p.status_id });
+          }
+        });
+        if (!jobs.length) { showMessage('No blank cells match default patterns this week.', 'ok'); return null; }
+        if (!window.confirm('Fill ' + jobs.length + ' blank cell(s) from default patterns? Existing entries are never overwritten.')) return null;
+        return Promise.all(jobs.map(function (j) {
+          return upsertAssignment(j.person_id, j.date, j.half, j.status_id, 'default');
+        })).then(function () {
+          showMessage('Applied defaults to ' + jobs.length + ' cell(s).', 'ok');
+          renderEditWeek(main);
+        });
+      }).catch(function (e) { showMessage('Apply defaults failed: ' + errText(e), 'error'); });
+    } }, ['Apply defaults (fill blanks only)'])
+  ]));
+  main.appendChild(gridWrap);
+  drawGrid();
+
+  // Week notes editing
+  var notesCard = el('section', { class: 'card' });
+  notesCard.appendChild(el('h3', { text: 'Week Notes' }));
+  var clinicNotes = el('textarea', { 'aria-label': 'Clinic notes', value: d.weekNotes ? d.weekNotes.clinic_notes || '' : '' });
+  var residentsNotes = el('textarea', { 'aria-label': 'Residents notes', value: d.weekNotes ? d.weekNotes.residents_notes || '' : '' });
+  notesCard.appendChild(el('div', { class: 'field' }, [el('label', { text: 'Clinic notes' }), clinicNotes]));
+  notesCard.appendChild(el('div', { class: 'field' }, [el('label', { text: 'Residents notes' }), residentsNotes]));
+  notesCard.appendChild(el('button', { type: 'button', onclick: function () {
+    var payload = { week_start: d.weekStart, clinic_notes: clinicNotes.value || null, residents_notes: residentsNotes.value || null };
+    if (d.weekNotes) { payload.half_day_notes = d.weekNotes.half_day_notes; payload.stray_notes = d.weekNotes.stray_notes; }
+    sb.from('week_notes').upsert(payload, { onConflict: 'week_start' }).then(function (r) {
+      if (r.error) throw r.error;
+      showMessage('Week notes saved.', 'ok');
+    }).catch(function (e) { showMessage('Save failed: ' + errText(e), 'error'); });
+  } }, ['Save week notes']));
+  main.appendChild(notesCard);
+
+  // Coverage note editing per absent person (+ anyone with a coverage row)
+  var covCard = el('section', { class: 'card' });
+  covCard.appendChild(el('h3', { text: 'Absence Coverage Notes' }));
+  var derived = derivedAbsences(d);
+  var covByPerson = {};
+  d.coverageNotes.forEach(function (c) { covByPerson[c.person_id] = c; });
+  var covPersonIds = {};
+  Object.keys(derived).forEach(function (id) { covPersonIds[id] = true; });
+  Object.keys(covByPerson).forEach(function (id) { covPersonIds[id] = true; });
+  var covIds = Object.keys(covPersonIds);
+  if (!covIds.length) covCard.appendChild(el('p', { class: 'muted', text: 'No absences this week.' }));
+  covIds.forEach(function (pid) {
+    var cov = covByPerson[pid] || {};
+    var derivedText = derived[pid] ? collapseAbsenceDates(derived[pid].entries, d.weekStart) : '';
+    var datesInput = el('input', { type: 'text', value: cov.dates_text || '', placeholder: derivedText || 'Dates text (optional override)', 'aria-label': 'Dates text for ' + personName(pid) });
+    var noteInput = el('input', { type: 'text', value: cov.note_override || '', placeholder: 'Note override (e.g. OUT - CME)', 'aria-label': 'Note override for ' + personName(pid) });
+    var coverageInput = el('input', { type: 'text', value: cov.coverage_text || '', placeholder: 'Coverage (verbatim)', 'aria-label': 'Coverage for ' + personName(pid) });
+    covCard.appendChild(el('div', { class: 'field-row' }, [
+      el('div', { class: 'field' }, [el('label', { text: personName(pid) + (derivedText ? ' — ' + derivedText : '') }), datesInput]),
+      el('div', { class: 'field' }, [el('label', { text: 'Note' }), noteInput]),
+      el('div', { class: 'field' }, [el('label', { text: 'Coverage' }), coverageInput]),
+      el('div', { class: 'field' }, [el('label', { text: ' ' }),
+        el('button', { type: 'button', onclick: function () {
+          sb.from('coverage_notes').upsert({
+            person_id: pid, week_start: d.weekStart,
+            dates_text: datesInput.value || null,
+            note_override: noteInput.value || null,
+            coverage_text: coverageInput.value || null
+          }, { onConflict: 'person_id,week_start' }).then(function (r) {
+            if (r.error) throw r.error;
+            showMessage('Coverage saved for ' + personName(pid) + '.', 'ok');
+          }).catch(function (e) { showMessage('Save failed: ' + errText(e), 'error'); });
+        } }, ['Save'])])
+    ]));
+  });
+  main.appendChild(covCard);
+
+  // Manual absence rows
+  var manualCard = el('section', { class: 'card' });
+  manualCard.appendChild(el('h3', { text: 'Manual Absence Rows (Other- …)' }));
+  function manualRow(m) {
+    var nameI = el('input', { type: 'text', value: m ? m.display_name : '', placeholder: 'Other- Name', 'aria-label': 'Manual absence name' });
+    var datesI = el('input', { type: 'text', value: m ? m.dates_text || '' : '', placeholder: 'Dates text', 'aria-label': 'Manual absence dates' });
+    var noteI = el('input', { type: 'text', value: m ? m.note || '' : '', placeholder: 'Note', 'aria-label': 'Manual absence note' });
+    var covI = el('input', { type: 'text', value: m ? m.coverage_text || '' : '', placeholder: 'Coverage', 'aria-label': 'Manual absence coverage' });
+    var sortI = el('input', { type: 'number', value: m && m.sort_order != null ? m.sort_order : '', placeholder: 'Sort', 'aria-label': 'Sort order' });
+    var actions = el('span', null, [
+      el('button', { type: 'button', onclick: function () {
+        var payload = {
+          week_start: d.weekStart, display_name: nameI.value.trim(),
+          dates_text: datesI.value || null, note: noteI.value || null,
+          coverage_text: covI.value || null,
+          sort_order: sortI.value === '' ? null : +sortI.value
+        };
+        if (!payload.display_name) { showMessage('Manual absence needs a name.', 'warning'); return; }
+        var q = m ? sb.from('absences_manual').update(payload).eq('id', m.id)
+                  : sb.from('absences_manual').insert(payload);
+        q.then(function (r) {
+          if (r.error) throw r.error;
+          showMessage('Manual absence saved.', 'ok'); renderEditWeek(main);
+        }).catch(function (e) { showMessage('Save failed: ' + errText(e), 'error'); });
+      } }, [m ? 'Save' : 'Add'])
+    ]);
+    if (m) {
+      actions.appendChild(document.createTextNode(' '));
+      actions.appendChild(el('button', { type: 'button', class: 'danger', onclick: function () {
+        if (!window.confirm('Delete this manual absence row?')) return;
+        sb.from('absences_manual').delete().eq('id', m.id).then(function (r) {
+          if (r.error) throw r.error;
+          showMessage('Deleted.', 'ok'); renderEditWeek(main);
+        }).catch(function (e) { showMessage('Delete failed: ' + errText(e), 'error'); });
+      } }, ['Delete']));
+    }
+    return el('div', { class: 'field-row' }, [
+      el('div', { class: 'field' }, [el('label', { text: 'Name' }), nameI]),
+      el('div', { class: 'field' }, [el('label', { text: 'Dates' }), datesI]),
+      el('div', { class: 'field' }, [el('label', { text: 'Note' }), noteI]),
+      el('div', { class: 'field' }, [el('label', { text: 'Coverage' }), covI]),
+      el('div', { class: 'field' }, [el('label', { text: 'Sort' }), sortI]),
+      el('div', { class: 'field' }, [el('label', { text: ' ' }), actions])
+    ]);
+  }
+  d.manualAbsences.forEach(function (m) { manualCard.appendChild(manualRow(m)); });
+  manualCard.appendChild(manualRow(null));
+  main.appendChild(manualCard);
+}
+
+// ---------- People editor ----------
+function textField(label, value, attrs) {
+  var input = el('input', Object.assign({ type: 'text', value: value == null ? '' : value, 'aria-label': label }, attrs || {}));
+  return { wrap: el('div', { class: 'field' }, [el('label', { text: label }), input]), input: input };
+}
+function selectField(label, options, value) {
+  var sel = el('select', { 'aria-label': label });
+  options.forEach(function (o) {
+    sel.appendChild(el('option', { value: o[0], text: o[1], selected: String(o[0]) === String(value == null ? '' : value) }));
+  });
+  if (value != null) sel.value = value;
+  return { wrap: el('div', { class: 'field' }, [el('label', { text: label }), sel]), input: sel };
+}
+function renderPeopleEditor(main) {
+  clear(main);
+  main.appendChild(el('h2', { text: 'People Editor' }));
+  var editing = null;
+  var formCard = el('section', { class: 'card' });
+  var listCard = el('section', { class: 'card' });
+  main.appendChild(formCard); main.appendChild(listCard);
+
+  function drawForm() {
+    clear(formCard);
+    var p = editing || {};
+    formCard.appendChild(el('h3', { text: editing ? 'Edit ' + p.display_name : 'Add person' }));
+    var displayName = textField('Display name', p.display_name);
+    var sortName = textField('Sort name', p.sort_name);
+    var type = selectField('Type', TYPES.map(function (t) { return [t, t]; }), p.type || 'Resident');
+    var team = selectField('Team', [['', '(none)']].concat(TEAMS.map(function (t) { return [t, t]; })), p.team || '');
+    var teamRaw = textField('Team (raw, e.g. ZZ-Other)', p.team_raw);
+    var pgy = textField('PGY', p.pgy, { type: 'number', min: '1', max: '9' });
+    var start = textField('Start date', p.start_date, { type: 'date' });
+    var end = textField('End date', p.end_date, { type: 'date' });
+    var sortOrder = textField('Sort order', p.sort_order, { type: 'number' });
+    var active = selectField('Active', [['true', 'Yes'], ['false', 'No']], p.active === false ? 'false' : 'true');
+    formCard.appendChild(el('div', { class: 'field-row' }, [displayName.wrap, sortName.wrap, type.wrap, team.wrap, teamRaw.wrap]));
+    formCard.appendChild(el('div', { class: 'field-row' }, [pgy.wrap, start.wrap, end.wrap, sortOrder.wrap, active.wrap]));
+    formCard.appendChild(el('div', { class: 'toolbar' }, [
+      el('button', { type: 'button', onclick: function () {
+        var payload = {
+          display_name: displayName.input.value.trim(),
+          sort_name: sortName.input.value.trim() || displayName.input.value.trim(),
+          type: type.input.value,
+          team: team.input.value || null,
+          team_raw: teamRaw.input.value.trim() || team.input.value || null,
+          pgy: pgy.input.value === '' ? null : +pgy.input.value,
+          start_date: start.input.value || null,
+          end_date: end.input.value || null,
+          sort_order: sortOrder.input.value === '' ? null : +sortOrder.input.value,
+          active: active.input.value === 'true'
+        };
+        if (!payload.display_name) { showMessage('Display name is required.', 'warning'); return; }
+        var q = editing ? sb.from('people').update(payload).eq('id', editing.id)
+                        : sb.from('people').insert(payload);
+        q.then(function (r) {
+          if (r.error) throw r.error;
+          showMessage('Person saved.', 'ok');
+          editing = null;
+          return loadReferenceData().then(function () { drawForm(); drawList(); });
+        }).catch(function (e) { showMessage('Save failed: ' + errText(e), 'error'); });
+      } }, [editing ? 'Save changes' : 'Add person']),
+      editing ? el('button', { type: 'button', class: 'secondary', onclick: function () { editing = null; drawForm(); } }, ['Cancel']) : null
+    ]));
+  }
+  function drawList() {
+    clear(listCard);
+    listCard.appendChild(el('h3', { text: 'All people (' + state.people.length + ')' }));
+    var table = el('table', { 'aria-label': 'People editor list' });
+    table.appendChild(el('tr', null, ['Name', 'Type', 'Team', 'PGY', 'Start', 'End', 'Active', ''].map(function (h) {
+      return el('th', { text: h, scope: 'col' });
+    })));
+    state.people.forEach(function (p) {
+      table.appendChild(el('tr', null, [
+        el('td', { text: p.display_name }), el('td', { text: p.type || '' }),
+        el('td', { text: p.team || p.team_raw || '' }),
+        el('td', { text: p.pgy == null ? '' : String(p.pgy) }),
+        el('td', { text: p.start_date || '' }), el('td', { text: p.end_date || '' }),
+        el('td', { text: p.active === false ? 'No' : 'Yes' }),
+        el('td', null, [
+          el('button', { type: 'button', class: 'secondary', onclick: function () { editing = p; drawForm(); window.scrollTo(0, 0); } }, ['Edit']),
+          ' ',
+          p.active === false
+            ? el('button', { type: 'button', class: 'secondary', onclick: function () { setActive(p, true); } }, ['Reactivate'])
+            : el('button', { type: 'button', class: 'danger', onclick: function () {
+                if (window.confirm('Deactivate ' + p.display_name + '? Their schedule history is kept.')) setActive(p, false);
+              } }, ['Deactivate'])
+        ])
+      ]));
+    });
+    listCard.appendChild(el('div', { class: 'table-wrap' }, [table]));
+  }
+  function setActive(p, active) {
+    sb.from('people').update({ active: active }).eq('id', p.id).then(function (r) {
+      if (r.error) throw r.error;
+      return loadReferenceData();
+    }).then(function () { drawForm(); drawList(); showMessage('Updated ' + p.display_name + '.', 'ok'); })
+      .catch(function (e) { showMessage('Update failed: ' + errText(e), 'error'); });
+  }
+  drawForm(); drawList();
+}
+
+// ---------- Rotation blocks editor ----------
+function renderRotationsEditor(main) {
+  loadingInto(main, 'Loading rotation blocks…');
+  sb.from('rotation_blocks').select('*').order('start_date').limit(200).then(function (r) {
+    if (r.error) throw r.error;
+    drawRotationsEditor(main, r.data || []);
+  }).catch(function (e) { errorCard(main, 'Could not load rotation blocks', e); });
+}
+function drawRotationsEditor(main, blocks) {
+  clear(main);
+  main.appendChild(el('h2', { text: 'Rotation Blocks' }));
+  var editingBlock = null;
+  var blockForm = el('section', { class: 'card' });
+  var listCard = el('section', { class: 'card' });
+  main.appendChild(blockForm); main.appendChild(listCard);
+
+  function reload() { renderRotationsEditor(main); }
+  function drawBlockForm() {
+    clear(blockForm);
+    var b = editingBlock || {};
+    blockForm.appendChild(el('h3', { text: editingBlock ? 'Edit block' : 'Add block' }));
+    var label = textField('Label', b.label);
+    var header = textField('Header', b.header);
+    var start = textField('Start date', b.start_date, { type: 'date' });
+    var end = textField('End date', b.end_date, { type: 'date' });
+    blockForm.appendChild(el('div', { class: 'field-row' }, [label.wrap, header.wrap, start.wrap, end.wrap]));
+    blockForm.appendChild(el('div', { class: 'toolbar' }, [
+      el('button', { type: 'button', onclick: function () {
+        var payload = {
+          label: label.input.value.trim() || null, header: header.input.value.trim() || null,
+          start_date: start.input.value || null, end_date: end.input.value || null
+        };
+        if (!payload.start_date || !payload.end_date) { showMessage('Block needs start and end dates.', 'warning'); return; }
+        var q = editingBlock ? sb.from('rotation_blocks').update(payload).eq('id', editingBlock.id)
+                             : sb.from('rotation_blocks').insert(payload);
+        q.then(function (r) {
+          if (r.error) throw r.error;
+          showMessage('Block saved.', 'ok'); reload();
+        }).catch(function (e) { showMessage('Save failed: ' + errText(e), 'error'); });
+      } }, [editingBlock ? 'Save block' : 'Add block']),
+      editingBlock ? el('button', { type: 'button', class: 'secondary', onclick: function () { editingBlock = null; drawBlockForm(); } }, ['Cancel']) : null
+    ]));
+  }
+  function drawList() {
+    clear(listCard);
+    if (!blocks.length) { listCard.appendChild(el('p', { class: 'muted', text: 'No rotation blocks yet.' })); return; }
+    blocks.forEach(function (block) {
+      var section = el('div');
+      section.appendChild(el('h3', { text: (block.label || block.header || 'Block') + ' · ' + fmtDate(block.start_date) + ' – ' + fmtDate(block.end_date) }));
+      section.appendChild(el('div', { class: 'toolbar' }, [
+        el('button', { type: 'button', class: 'secondary', onclick: function () { editingBlock = block; drawBlockForm(); window.scrollTo(0, 0); } }, ['Edit block']),
+        el('button', { type: 'button', class: 'danger', onclick: function () {
+          if (!window.confirm('Delete this block and its rotations?')) return;
+          sb.from('rotations').delete().eq('block_id', block.id).then(function (r) {
+            if (r.error) throw r.error;
+            return sb.from('rotation_blocks').delete().eq('id', block.id);
+          }).then(function (r) {
+            if (r.error) throw r.error;
+            showMessage('Block deleted.', 'ok'); reload();
+          }).catch(function (e) { showMessage('Delete failed: ' + errText(e), 'error'); });
+        } }, ['Delete block'])
+      ]));
+      var rotWrap = el('div', null, [el('p', { class: 'loading small', text: 'Loading rotations…' })]);
+      section.appendChild(rotWrap);
+      sb.from('rotations').select('*').eq('block_id', block.id).limit(1000).then(function (r) {
+        if (r.error) throw r.error;
+        clear(rotWrap);
+        var table = el('table', { 'aria-label': 'Rotations in block' });
+        table.appendChild(el('tr', null, ['Person', 'Rotation', 'Kind', ''].map(function (h) { return el('th', { text: h, scope: 'col' }); })));
+        (r.data || []).forEach(function (rot) {
+          table.appendChild(el('tr', null, [
+            el('td', { text: personName(rot.person_id, rot.person_raw) }),
+            el('td', { text: rot.rotation_text || '' }),
+            el('td', { text: rot.kind || '' }),
+            el('td', null, [el('button', { type: 'button', class: 'danger', onclick: function () {
+              sb.from('rotations').delete().eq('id', rot.id).then(function (rr) {
+                if (rr.error) throw rr.error;
+                showMessage('Rotation deleted.', 'ok'); reload();
+              }).catch(function (e) { showMessage('Delete failed: ' + errText(e), 'error'); });
+            } }, ['Delete'])])
+          ]));
+        });
+        rotWrap.appendChild(el('div', { class: 'table-wrap' }, [table]));
+        // add rotation row
+        var personSel = personSelect(null, true);
+        personSel.setAttribute('aria-label', 'Rotation person');
+        var rawName = el('input', { type: 'text', placeholder: '…or raw name', 'aria-label': 'Raw person name' });
+        var rotText = el('input', { type: 'text', placeholder: 'Rotation text', 'aria-label': 'Rotation text' });
+        var kind = el('input', { type: 'text', placeholder: 'Kind (optional)', 'aria-label': 'Rotation kind' });
+        rotWrap.appendChild(el('div', { class: 'toolbar' }, [
+          personSel, rawName, rotText, kind,
+          el('button', { type: 'button', onclick: function () {
+            if (!personSel.value && !rawName.value.trim()) { showMessage('Pick a person or enter a raw name.', 'warning'); return; }
+            sb.from('rotations').insert({
+              person_id: personSel.value || null,
+              person_raw: rawName.value.trim() || null,
+              block_id: block.id,
+              rotation_text: rotText.value.trim() || null,
+              kind: kind.value.trim() || null
+            }).then(function (rr) {
+              if (rr.error) throw rr.error;
+              showMessage('Rotation added.', 'ok'); reload();
+            }).catch(function (e) { showMessage('Add failed: ' + errText(e), 'error'); });
+          } }, ['Add rotation'])
+        ]));
+      }).catch(function (e) { clear(rotWrap); rotWrap.appendChild(el('p', { class: 'error-text', text: errText(e) })); });
+      listCard.appendChild(section);
+    });
+  }
+  drawBlockForm(); drawList();
+}
+
+// ---------- Change log (editors + admin) ----------
+function renderChangeLog(main) {
+  loadingInto(main, 'Loading change log…');
+  sb.from('change_log').select('*').order('created_at', { ascending: false }).limit(200)
+    .then(function (r) {
+      if (r.error) throw r.error;
+      clear(main);
+      main.appendChild(el('h2', { text: 'Change Log (latest 200)' }));
+      var rows = r.data || [];
+      if (!rows.length) { main.appendChild(el('p', { class: 'muted', text: 'No changes recorded yet.' })); return; }
+      var table = el('table', { 'aria-label': 'Change log' });
+      table.appendChild(el('tr', null, ['When', 'Actor', 'Table', 'Record', 'Old', 'New'].map(function (h) {
+        return el('th', { text: h, scope: 'col' });
+      })));
+      rows.forEach(function (row) {
+        table.appendChild(el('tr', null, [
+          el('td', { text: row.created_at ? new Date(row.created_at).toLocaleString() : '' }),
+          el('td', { text: row.actor || '' }),
+          el('td', { text: row.table_name || '' }),
+          el('td', { text: row.record_key || '' }),
+          el('td', { text: row.old_value == null ? '' : String(row.old_value) }),
+          el('td', { text: row.new_value == null ? '' : String(row.new_value) })
+        ]));
+      });
+      main.appendChild(el('div', { class: 'table-wrap' }, [table]));
+    }).catch(function (e) { errorCard(main, 'Could not load the change log', e); });
+}
+
+// ---------- Admin: statuses, settings, editors ----------
+function callManageEditors(body) {
+  return sb.auth.getSession().then(function (r) {
+    var session = r.data && r.data.session;
+    if (!session) throw new Error('Not signed in.');
+    return fetch(cfg.SUPABASE_URL + '/functions/v1/manage-editors', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + session.access_token,
+        'apikey': cfg.SUPABASE_ANON_KEY
+      },
+      body: JSON.stringify(body)
+    });
+  }).then(function (resp) {
+    return resp.json().catch(function () { return {}; }).then(function (data) {
+      if (!resp.ok) throw new Error((data && (data.error || data.message)) || ('Request failed (' + resp.status + ')'));
+      return data;
+    });
+  });
+}
+function renderAdmin(main) {
+  clear(main);
+  main.appendChild(el('h2', { text: 'Admin' }));
+
+  // Statuses editor
+  var statusCard = el('section', { class: 'card' });
+  statusCard.appendChild(el('h3', { text: 'Statuses' }));
+  var editingStatus = null;
+  var statusForm = el('div');
+  var statusList = el('div');
+  statusCard.appendChild(statusForm); statusCard.appendChild(statusList);
+  main.appendChild(statusCard);
+  function drawStatusForm() {
+    clear(statusForm);
+    var s = editingStatus || {};
+    var name = textField('Name (verbatim, composites included)', s.name);
+    var category = selectField('Category',
+      ['clinic', 'preceptor', 'absence', 'specialty', 'call', 'other'].map(function (c) { return [c, c]; }),
+      s.category || 'other');
+    var components = textField('Components (comma list)', componentsOf(s).join(', '));
+    var counts = selectField('Counts in clinic total', [['true', 'Yes'], ['false', 'No']], s.counts_in_clinic_total ? 'true' : 'false');
+    var absence = selectField('Is absence', [['true', 'Yes'], ['false', 'No']], s.is_absence ? 'true' : 'false');
+    var color = textField('Color (hex, e.g. #92D050)', s.color);
+    var sortOrder = textField('Sort order', s.sort_order, { type: 'number' });
+    var active = selectField('Active', [['true', 'Yes'], ['false', 'No']], s.active === false ? 'false' : 'true');
+    statusForm.appendChild(el('div', { class: 'field-row' }, [name.wrap, category.wrap, components.wrap]));
+    statusForm.appendChild(el('div', { class: 'field-row' }, [counts.wrap, absence.wrap, color.wrap, sortOrder.wrap, active.wrap]));
+    statusForm.appendChild(el('div', { class: 'toolbar' }, [
+      el('button', { type: 'button', onclick: function () {
+        var payload = {
+          name: name.input.value.trim(),
+          category: category.input.value,
+          components: components.input.value.split(',').map(function (c) { return c.trim(); }).filter(Boolean),
+          counts_in_clinic_total: counts.input.value === 'true',
+          is_absence: absence.input.value === 'true',
+          color: color.input.value || null,
+          sort_order: sortOrder.input.value === '' ? null : +sortOrder.input.value,
+          active: active.input.value === 'true'
+        };
+        if (!payload.name) { showMessage('Status name is required.', 'warning'); return; }
+        if (!payload.components.length) payload.components = [payload.name];
+        var q = editingStatus ? sb.from('statuses').update(payload).eq('id', editingStatus.id)
+                              : sb.from('statuses').insert(payload);
+        q.then(function (r) {
+          if (r.error) throw r.error;
+          editingStatus = null;
+          return loadReferenceData();
+        }).then(function () { drawStatusForm(); drawStatusList(); showMessage('Status saved.', 'ok'); })
+          .catch(function (e) { showMessage('Save failed: ' + errText(e), 'error'); });
+      } }, [editingStatus ? 'Save status' : 'Add status']),
+      editingStatus ? el('button', { type: 'button', class: 'secondary', onclick: function () { editingStatus = null; drawStatusForm(); } }, ['Cancel']) : null
+    ]));
+  }
+  function drawStatusList() {
+    clear(statusList);
+    var table = el('table', { 'aria-label': 'Statuses list' });
+    table.appendChild(el('tr', null, ['Name', 'Category', 'Components', 'Counts', 'Absence', 'Color', 'Sort', 'Active', ''].map(function (h) {
+      return el('th', { text: h, scope: 'col' });
+    })));
+    state.statuses.forEach(function (s) {
+      table.appendChild(el('tr', null, [
+        el('td', { text: s.name }), el('td', { text: s.category || '' }),
+        el('td', { text: componentsOf(s).join(', ') }),
+        el('td', { text: s.counts_in_clinic_total ? 'Yes' : 'No' }),
+        el('td', { text: s.is_absence ? 'Yes' : 'No' }),
+        el('td', { text: s.color || '' }),
+        el('td', { text: s.sort_order == null ? '' : String(s.sort_order) }),
+        el('td', { text: s.active === false ? 'No' : 'Yes' }),
+        el('td', null, [el('button', { type: 'button', class: 'secondary', onclick: function () {
+          editingStatus = s; drawStatusForm(); window.scrollTo(0, 0);
+        } }, ['Edit'])])
+      ]));
+    });
+    statusList.appendChild(el('div', { class: 'table-wrap' }, [table]));
+  }
+  drawStatusForm(); drawStatusList();
+
+  // Settings
+  var settingsCard = el('section', { class: 'card' });
+  settingsCard.appendChild(el('h3', { text: 'Settings' }));
+  var outages = textField('Outages URL', state.settings.outages_url || OUTAGES_FALLBACK, { type: 'url' });
+  var siteTitle = textField('Site title', state.settings.site_title || 'Turfland Clinic Schedule');
+  settingsCard.appendChild(el('div', { class: 'field-row' }, [outages.wrap, siteTitle.wrap]));
+  settingsCard.appendChild(el('button', { type: 'button', onclick: function () {
+    Promise.all([
+      sb.from('settings').upsert({ key: 'outages_url', value: outages.input.value.trim() }, { onConflict: 'key' }),
+      sb.from('settings').upsert({ key: 'site_title', value: siteTitle.input.value.trim() }, { onConflict: 'key' })
+    ]).then(function (res) {
+      res.forEach(function (r) { if (r.error) throw r.error; });
+      return loadReferenceData();
+    }).then(function () { showMessage('Settings saved.', 'ok'); })
+      .catch(function (e) { showMessage('Save failed: ' + errText(e), 'error'); });
+  } }, ['Save settings']));
+  main.appendChild(settingsCard);
+
+  // Manage editors (Edge Function, admin only)
+  var editorsCard = el('section', { class: 'card' });
+  editorsCard.appendChild(el('h3', { text: 'Manage Editors' }));
+  var editorsOut = el('div', { 'aria-live': 'polite' });
+  function loadEditors() {
+    clear(editorsOut);
+    editorsOut.appendChild(el('p', { class: 'loading', text: 'Loading editors…' }));
+    callManageEditors({ action: 'list' }).then(function (data) {
+      var editors = (data && (data.editors || data.profiles || data.data)) || (Array.isArray(data) ? data : []);
+      clear(editorsOut);
+      if (!editors.length) { editorsOut.appendChild(el('p', { class: 'muted', text: 'No editor accounts returned.' })); return; }
+      var table = el('table', { 'aria-label': 'Editor accounts' });
+      table.appendChild(el('tr', null, ['Username', 'Display name', 'Role', 'Active', 'Actions'].map(function (h) {
+        return el('th', { text: h, scope: 'col' });
+      })));
+      editors.forEach(function (ed) {
+        var actions = el('span');
+        var resetBtn = el('button', { type: 'button', class: 'secondary', onclick: function () {
+          var pw = window.prompt('New password for ' + ed.username + ':');
+          if (!pw) return;
+          callManageEditors({ action: 'reset-password', username: ed.username, password: pw })
+            .then(function () { showMessage('Password reset for ' + ed.username + '.', 'ok'); })
+            .catch(function (e) { showMessage('Reset failed: ' + errText(e), 'error'); });
+        } }, ['Reset password']);
+        actions.appendChild(resetBtn);
+        actions.appendChild(document.createTextNode(' '));
+        if (ed.active === false) {
+          actions.appendChild(el('button', { type: 'button', class: 'secondary', onclick: function () {
+            callManageEditors({ action: 'reactivate', username: ed.username })
+              .then(function () { showMessage(ed.username + ' reactivated.', 'ok'); loadEditors(); })
+              .catch(function (e) { showMessage('Reactivate failed: ' + errText(e), 'error'); });
+          } }, ['Reactivate']));
+        } else {
+          actions.appendChild(el('button', { type: 'button', class: 'danger', onclick: function () {
+            if (!window.confirm('Deactivate editor ' + ed.username + '?')) return;
+            callManageEditors({ action: 'deactivate', username: ed.username })
+              .then(function () { showMessage(ed.username + ' deactivated.', 'ok'); loadEditors(); })
+              .catch(function (e) { showMessage('Deactivate failed: ' + errText(e), 'error'); });
+          } }, ['Deactivate']));
+        }
+        table.appendChild(el('tr', null, [
+          el('td', { text: ed.username || '' }),
+          el('td', { text: ed.display_name || '' }),
+          el('td', { text: ed.role || '' }),
+          el('td', { text: ed.active === false ? 'No' : 'Yes' }),
+          el('td', null, [actions])
+        ]));
+      });
+      editorsOut.appendChild(el('div', { class: 'table-wrap' }, [table]));
+    }).catch(function (e) {
+      clear(editorsOut);
+      editorsOut.appendChild(el('p', { class: 'error-text', text: 'Could not list editors: ' + errText(e) }));
+    });
+  }
+  var newUsername = textField('New username', '');
+  var newDisplay = textField('Display name', '');
+  var newPassword = textField('Password', '', { type: 'password', autocomplete: 'new-password' });
+  var newRole = selectField('Role', [['editor', 'Editor'], ['admin', 'Admin']], 'editor');
+  editorsCard.appendChild(el('div', { class: 'field-row' }, [newUsername.wrap, newDisplay.wrap, newPassword.wrap, newRole.wrap]));
+  editorsCard.appendChild(el('div', { class: 'toolbar' }, [
+    el('button', { type: 'button', onclick: function () {
+      callManageEditors({
+        action: 'create',
+        username: newUsername.input.value.trim().toLowerCase(),
+        display_name: newDisplay.input.value.trim(),
+        password: newPassword.input.value,
+        role: newRole.input.value
+      }).then(function () {
+        showMessage('Editor created.', 'ok');
+        newUsername.input.value = ''; newDisplay.input.value = ''; newPassword.input.value = '';
+        loadEditors();
+      }).catch(function (e) { showMessage('Create failed: ' + errText(e), 'error'); });
+    } }, ['Create editor']),
+    el('button', { type: 'button', class: 'secondary', onclick: loadEditors }, ['Refresh list'])
+  ]));
+  editorsCard.appendChild(editorsOut);
+  main.appendChild(editorsCard);
+  loadEditors();
+}
+
+// ---------- view router + init ----------
+function renderView() {
+  var main = $('app');
+  if (!configReady) {
+    clear(main);
+    main.appendChild(el('div', { class: 'card' }, [
+      el('h2', { text: 'Setup needed' }),
+      el('p', { text: 'Add the Supabase URL and publishable/anon key to config.js, then reload. The schedule will appear here once connected.' })
+    ]));
+    return;
+  }
+  if (!state.cacheLoaded) { loadingInto(main); return; }
+  switch (state.view) {
+    case 'week': renderWeek(main); break;
+    case 'provider': renderProvider(main); break;
+    case 'coverage': renderCoverage(main); break;
+    case 'people': renderPeople(main); break;
+    case 'edit': if (isEditor()) renderEditWeek(main); else state.view = 'week', renderWeek(main); break;
+    case 'people-editor': if (isEditor()) renderPeopleEditor(main); else state.view = 'week', renderWeek(main); break;
+    case 'rotations-editor': if (isEditor()) renderRotationsEditor(main); else state.view = 'week', renderWeek(main); break;
+    case 'changelog': if (isEditor()) renderChangeLog(main); else state.view = 'week', renderWeek(main); break;
+    case 'admin': if (isAdmin()) renderAdmin(main); else state.view = 'week', renderWeek(main); break;
+    default: renderWeek(main);
+  }
+}
+function init() {
+  if (!configReady) {
+    var banner = $('setup-banner');
+    banner.hidden = false;
+    banner.textContent = 'Setup pending: config.js still has TODO Supabase values. Add the project URL and publishable/anon key to connect the schedule.';
+    renderAuth(); renderNav(); renderView();
+    return;
+  }
+  if (!window.supabase || !window.supabase.createClient) {
+    showMessage('Could not load the Supabase library. Check your connection and reload.', 'error');
+    return;
+  }
+  sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+  renderAuth(); renderNav();
+  loadingInto($('app'));
+  loadReferenceData().then(function () {
+    return refreshSession();
+  }).catch(function (e) {
+    // Graceful error state (e.g. schema/seed not applied yet): still try auth,
+    // and show a clear message instead of a blank/crashed page.
+    state.cacheLoaded = true;
+    showMessage('Could not load schedule data: ' + errText(e) + ' — if setup is still in progress, check back shortly.', 'error');
+    return refreshSession().catch(function () { renderAuth(); renderNav(); renderView(); });
+  });
+  sb.auth.onAuthStateChange(function (event) {
+    if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') {
+      // refreshSession is also called explicitly after sign-in/out; this keeps
+      // other tabs / token refreshes in sync without double-rendering views
+      // the user is actively editing.
+      sb.auth.getSession().then(function (r) {
+        var user = (r.data && r.data.session && r.data.session.user) || null;
+        if ((user && user.id) !== (state.user && state.user.id)) refreshSession();
+      });
+    }
+  });
+}
+document.addEventListener('DOMContentLoaded', init);
+
+})();

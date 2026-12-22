@@ -1,0 +1,21 @@
+# OS / editor
+.DS_Store
+*.swp
+*~
+
+# Local env / secrets — never commit
+.env
+.env.*
+*.key
+*.pem
+
+# Supabase CLI local state
+supabase/.temp/
+supabase/.branches/
+
+# Node (no build step, but just in case)
+node_modules/
+
+# Python
+__pycache__/
+*.pyc
