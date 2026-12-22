@@ -311,7 +311,7 @@ function nameList(items) { // items: [{name, tag}]
   var ul = el('ul', { class: 'plain-list' });
   items.forEach(function (it) {
     var li = el('li', null, [it.name]);
-    if (it.tag) li.appendChild(el('span', { class: 'muted small', text: ' (' + it.tag + ')' }));
+    if (it.tag) li.appendChild(el('span', { class: 'muted', text: ' (' + it.tag + ')' }));
     ul.appendChild(li);
   });
   return ul;
