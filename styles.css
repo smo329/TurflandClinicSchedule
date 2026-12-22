@@ -296,3 +296,7 @@ th{background:color-mix(in srgb,var(--accent) 10%,var(--card))}
   .absences-table th:nth-child(3),.absences-table td:nth-child(3){width:27%}
   .absences-table th:nth-child(4),.absences-table td:nth-child(4){width:27%}
 }
+.edit-grid-wrap table{table-layout:fixed;width:100%}
+.edit-grid-wrap th:first-child,.edit-grid-wrap td:first-child{width:150px}
+.edit-grid-wrap select{width:100%;max-width:100%}
+.edit-grid-wrap td{padding:4px}
