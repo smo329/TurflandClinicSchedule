@@ -443,8 +443,6 @@ function drawWeek(main, d) {
   var panels = el('div', { class: 'panels' });
   panels.appendChild(absencesPanel(d));
   panels.appendChild(rotationsPanel(d));
-  panels.appendChild(callPanel(d));
-  panels.appendChild(notesPanel(d));
   main.appendChild(panels);
 }
 function derivedAbsences(d) {
