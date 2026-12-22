@@ -1941,28 +1941,37 @@ function renderPeopleEditor(main) {
     var displayName = textField('Display name', p.display_name);
     var sortName = textField('Sort name', p.sort_name);
     var type = selectField('Type', TYPES.map(function (t) { return [t, t]; }), p.type || 'Resident');
-    var team = selectField('Team', [['', '(none)']].concat(TEAMS.map(function (t) { return [t, t]; })), p.team || '');
-    var teamRaw = textField('Team (raw, e.g. ZZ-Other)', p.team_raw);
+    var team = selectField('Team', [['', '(none)']].concat(TEAMS.map(function (t) { return [t, t]; }))
+      .concat([['__other', 'Other (not listed)']]),
+      p.team || (p.team_raw && TEAMS.indexOf(p.team_raw) === -1 ? '__other' : ''));
+    var teamRaw = textField('Other team name', p.team_raw);
     var pgyStartFY = textField('PGY1 fiscal year (e.g. 2028)', p.pgy_start_fy || (p.pgy ? currentFiscalYear() - p.pgy + 1 : ''), { type: 'number', min: '2020', max: '2100', placeholder: 'Residents only' });
     var start = textField('Start date', p.start_date, { type: 'date' });
     var end = textField('End date', p.end_date, { type: 'date' });
-    var sortOrder = textField('Sort order', p.sort_order, { type: 'number' });
     var active = selectField('Active', [['true', 'Yes'], ['false', 'No']], p.active === false ? 'false' : 'true');
     formCard.appendChild(el('div', { class: 'field-row' }, [displayName.wrap, sortName.wrap, type.wrap, team.wrap, teamRaw.wrap]));
-    formCard.appendChild(el('div', { class: 'field-row' }, [pgyStartFY.wrap, start.wrap, end.wrap, sortOrder.wrap, active.wrap]));
+    formCard.appendChild(el('div', { class: 'field-row' }, [pgyStartFY.wrap, start.wrap, end.wrap, active.wrap]));
+    function syncConditionalFields() {
+      pgyStartFY.wrap.style.display = type.input.value === 'Resident' ? '' : 'none';
+      teamRaw.wrap.style.display = team.input.value === '__other' ? '' : 'none';
+    }
+    type.input.addEventListener('change', syncConditionalFields);
+    team.input.addEventListener('change', syncConditionalFields);
+    syncConditionalFields();
     formCard.appendChild(el('div', { class: 'toolbar' }, [
       el('button', { type: 'button', onclick: function () {
         var payload = {
           display_name: displayName.input.value.trim(),
           sort_name: sortName.input.value.trim() || displayName.input.value.trim(),
           type: type.input.value,
-          team: team.input.value || null,
-          team_raw: teamRaw.input.value.trim() || team.input.value || null,
+          team: (team.input.value && team.input.value !== '__other') ? team.input.value : null,
+          team_raw: team.input.value === '__other'
+            ? (teamRaw.input.value.trim() || 'ZZ-Other')
+            : (team.input.value || null),
           pgy_start_fy: pgyStartFY.input.value === '' ? null : +pgyStartFY.input.value,
           pgy: pgyStartFY.input.value === '' ? null : Math.max(1, currentFiscalYear() - (+pgyStartFY.input.value) + 1),
           start_date: start.input.value || null,
           end_date: end.input.value || null,
-          sort_order: sortOrder.input.value === '' ? null : +sortOrder.input.value,
           active: active.input.value === 'true'
         };
         if (!payload.display_name) { showMessage('Display name is required.', 'warning'); return; }
