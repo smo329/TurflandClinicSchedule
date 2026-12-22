@@ -44,6 +44,21 @@ function mondayOfISO(iso) {
   d.setDate(d.getDate() - dow); return toISO(d);
 }
 function todayISO() { return toISO(new Date()); }
+function fiscalYearOfISO(iso) { var y = Number(iso.slice(0, 4)), m = Number(iso.slice(5, 7)); return m >= 7 ? y + 1 : y; }
+function currentFiscalYear() { return fiscalYearOfISO(todayISO()); }
+function pgyForFY(person, fy) {
+  if (!person) return null;
+  if (person.pgy_start_fy) return fy - person.pgy_start_fy + 1;
+  return person.pgy == null ? null : person.pgy;
+}
+function pgyLabel(person) {
+  if (!person || person.type !== 'Resident') return person && person.pgy != null ? String(person.pgy) : '';
+  var fy = currentFiscalYear();
+  if (person.pgy_start_fy && person.pgy_start_fy > fy) return 'PGY1 in FY' + String(person.pgy_start_fy).slice(2);
+  var n = pgyForFY(person, fy);
+  if (n == null) return '';
+  return n > 4 ? 'Graduated' : 'PGY' + n;
+}
 function fmtDate(iso) { if (!iso) return ''; var d = parseISO(iso); return MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear(); }
 function fmtShort(iso) { var d = parseISO(iso); return MONTHS[d.getMonth()] + ' ' + d.getDate(); }
 function weekdayIdx(iso) { return (parseISO(iso).getDay() + 6) % 7; } // Mon=0..Sun=6
@@ -1288,7 +1303,7 @@ function renderPeople(main) {
         el('td', { text: p.display_name }),
         el('td', { text: p.type || '' }),
         el('td', { text: p.team || p.team_raw || '' }),
-        el('td', { text: p.pgy == null ? '' : String(p.pgy) }),
+        el('td', { text: pgyLabel(p) }),
         el('td', { text: p.start_date ? fmtDate(p.start_date) : '' }),
         el('td', { text: p.end_date ? fmtDate(p.end_date) : '' }),
         el('td', { text: p.active === false ? 'No' : 'Yes' })
@@ -1928,13 +1943,13 @@ function renderPeopleEditor(main) {
     var type = selectField('Type', TYPES.map(function (t) { return [t, t]; }), p.type || 'Resident');
     var team = selectField('Team', [['', '(none)']].concat(TEAMS.map(function (t) { return [t, t]; })), p.team || '');
     var teamRaw = textField('Team (raw, e.g. ZZ-Other)', p.team_raw);
-    var pgy = textField('PGY', p.pgy, { type: 'number', min: '1', max: '9' });
+    var pgyStartFY = textField('PGY1 fiscal year (e.g. 2028)', p.pgy_start_fy || (p.pgy ? currentFiscalYear() - p.pgy + 1 : ''), { type: 'number', min: '2020', max: '2100', placeholder: 'Residents only' });
     var start = textField('Start date', p.start_date, { type: 'date' });
     var end = textField('End date', p.end_date, { type: 'date' });
     var sortOrder = textField('Sort order', p.sort_order, { type: 'number' });
     var active = selectField('Active', [['true', 'Yes'], ['false', 'No']], p.active === false ? 'false' : 'true');
     formCard.appendChild(el('div', { class: 'field-row' }, [displayName.wrap, sortName.wrap, type.wrap, team.wrap, teamRaw.wrap]));
-    formCard.appendChild(el('div', { class: 'field-row' }, [pgy.wrap, start.wrap, end.wrap, sortOrder.wrap, active.wrap]));
+    formCard.appendChild(el('div', { class: 'field-row' }, [pgyStartFY.wrap, start.wrap, end.wrap, sortOrder.wrap, active.wrap]));
     formCard.appendChild(el('div', { class: 'toolbar' }, [
       el('button', { type: 'button', onclick: function () {
         var payload = {
@@ -1943,13 +1958,18 @@ function renderPeopleEditor(main) {
           type: type.input.value,
           team: team.input.value || null,
           team_raw: teamRaw.input.value.trim() || team.input.value || null,
-          pgy: pgy.input.value === '' ? null : +pgy.input.value,
+          pgy_start_fy: pgyStartFY.input.value === '' ? null : +pgyStartFY.input.value,
+          pgy: pgyStartFY.input.value === '' ? null : Math.max(1, currentFiscalYear() - (+pgyStartFY.input.value) + 1),
           start_date: start.input.value || null,
           end_date: end.input.value || null,
           sort_order: sortOrder.input.value === '' ? null : +sortOrder.input.value,
           active: active.input.value === 'true'
         };
         if (!payload.display_name) { showMessage('Display name is required.', 'warning'); return; }
+        if (payload.type === 'Resident' && (!payload.pgy_start_fy || payload.pgy_start_fy < 2020 || payload.pgy_start_fy > 2100)) {
+          showMessage('Residents need a PGY1 fiscal year (e.g. 2028 for the class starting Jul 2027) so they move up each year.', 'warning'); return;
+        }
+        if (payload.type !== 'Resident') { payload.pgy_start_fy = null; payload.pgy = null; }
         var q = editing ? sb.from('people').update(payload).eq('id', editing.id)
                         : sb.from('people').insert(payload);
         q.then(function (r) {
@@ -1973,7 +1993,7 @@ function renderPeopleEditor(main) {
       table.appendChild(el('tr', null, [
         el('td', { text: p.display_name }), el('td', { text: p.type || '' }),
         el('td', { text: p.team || p.team_raw || '' }),
-        el('td', { text: p.pgy == null ? '' : String(p.pgy) }),
+        el('td', { text: pgyLabel(p) }),
         el('td', { text: p.start_date || '' }), el('td', { text: p.end_date || '' }),
         el('td', { text: p.active === false ? 'No' : 'Yes' }),
         el('td', null, [
@@ -2056,9 +2076,7 @@ function renderResidentBlocks(main) {
     var residents = state.people.filter(function (p) {
       return p.type === 'Resident' && p.active !== false;
     });
-    function effectivePGY(p) {
-      return p.pgy_start_fy ? (state.blocksFY - p.pgy_start_fy + 1) : p.pgy;
-    }
+    function effectivePGY(p) { return pgyForFY(p, state.blocksFY); }
     [1, 2, 3, 4].forEach(function (pgy) {
       var group = residents.filter(function (p) { return effectivePGY(p) === pgy; })
         .sort(function (a, b) { return sortPeople(a, b); });
