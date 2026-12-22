@@ -351,7 +351,7 @@ function navItems() {
   var items = PUBLIC_VIEWS.slice();
   if (isEditor()) {
     items.push(['people', 'People'], ['edit', 'Edit Week'], ['people-editor', 'People Editor'],
-      ['rotations-editor', 'Rotation Blocks'], ['template', 'Master Template'], ['changelog', 'Change Log'], ['account', 'Account']);
+      ['rotations-editor', 'Rotation Blocks'], ['template', 'Master Template'], ['inpatient', 'Inpatient Coverage'], ['changelog', 'Change Log'], ['account', 'Account']);
   }
   if (isAdmin()) items.push(['admin', 'Manage Editors']);
   return items;
@@ -369,7 +369,7 @@ function renderNav() {
   if (!isEditor()) return;
   // Everything editor/admin lives in one dropdown
   var tools = [['edit', 'Edit Week'], ['people', 'People'], ['people-editor', 'People Editor'],
-    ['rotations-editor', 'Rotation Blocks'], ['template', 'Master Template'],
+    ['rotations-editor', 'Rotation Blocks'], ['template', 'Master Template'], ['inpatient', 'Inpatient Coverage'],
     ['changelog', 'Change Log']];
   if (isAdmin()) tools.push(['admin', 'Manage Editors']);
   var toolsActive = tools.some(function (t) { return t[0] === state.view; });
@@ -2906,6 +2906,126 @@ function renderTemplate(main) {
   }).catch(function (e) { errorCard(main, 'Could not load the master template', e); });
 }
 
+
+// ---------- Inpatient Coverage ----------
+function renderInpatient(main) {
+  clear(main);
+  main.appendChild(el('h2', { text: 'Inpatient Coverage' }));
+  main.appendChild(el('p', { class: 'muted small',
+    text: 'Pick the covering faculty for a week (Mon–Sun) and the calendar weeks update to Inpatient Mon–Fri. Expand a week to change individual days.' }));
+  var wrap = el('div');
+  main.appendChild(wrap);
+  var today = todayISO();
+  var fyStartYear = Number(today.slice(5, 7)) >= 7 ? Number(today.slice(0, 4)) : Number(today.slice(0, 4)) - 1;
+  var fyStart = fyStartYear + '-07-01', fyEnd = (fyStartYear + 1) + '-06-30';
+  sb.from('inpatient_coverage').select('*').gte('date', fyStart).lte('date', fyEnd)
+    .order('date').limit(500).then(function (r) {
+    if (r.error) throw r.error;
+    var byDate = {};
+    (r.data || []).forEach(function (c) { byDate[c.date] = c.person_id; });
+    var faculty = state.people.filter(function (p) {
+      return (p.type === 'Faculty' || p.type === 'APP') && p.active !== false;
+    }).sort(sortPeople);
+    var inpatientStatus = state.statuses.filter(function (x) { return x.name === 'Inpatient'; })[0];
+    function personSelect(value, label) {
+      var sel = el('select', { 'aria-label': label });
+      sel.appendChild(el('option', { value: '', text: '— none —' }));
+      faculty.forEach(function (p) {
+        sel.appendChild(el('option', { value: p.id, text: p.display_name }));
+      });
+      sel.value = value || '';
+      return sel;
+    }
+    function applyCoverage(dates, personId) {
+      var covJobs = dates.map(function (date) {
+        return { date: date, person_id: personId || null,
+          updated_by: state.user ? state.user.id : null,
+          updated_at: new Date().toISOString() };
+      });
+      var weekdayDates = dates.filter(function (date) {
+        var dow = parseISO(date).getDay(); return dow >= 1 && dow <= 5;
+      });
+      var assignJobs = [];
+      if (personId && inpatientStatus) {
+        weekdayDates.forEach(function (date) {
+          ['AM', 'PM'].forEach(function (half) {
+            assignJobs.push({ person_id: personId, date: date, half: half,
+              status_id: inpatientStatus.id, source: 'inpatient-coverage',
+              updated_by: state.user ? state.user.id : null,
+              updated_at: new Date().toISOString() });
+          });
+        });
+      }
+      return sb.from('inpatient_coverage').upsert(covJobs, { onConflict: 'date' })
+        .then(function (rr) {
+          if (rr.error) throw rr.error;
+          if (!assignJobs.length) return null;
+          return sb.from('assignments').upsert(assignJobs,
+            { onConflict: 'person_id,date,half' }).then(function (r2) {
+            if (r2.error) throw r2.error;
+          });
+        });
+    }
+    var table = el('table', { 'aria-label': 'Inpatient coverage by week' });
+    table.appendChild(el('tr', null, [
+      el('th', { text: 'Week (Mon–Sun)' }), el('th', { text: 'Covering faculty' }),
+      el('th', { text: 'Days' })]));
+    var firstMonday = mondayOfISO(fyStart);
+    for (var wk = firstMonday; wk <= fyEnd; wk = addDaysISO(wk, 7)) {
+      (function (wk) {
+        var days = [];
+        for (var i = 0; i < 7; i++) days.push(addDaysISO(wk, i));
+        var covering = days.map(function (d) { return byDate[d]; }).filter(Boolean);
+        var uniform = covering.length && covering.every(function (x) { return x === covering[0]; })
+          ? covering[0] : '';
+        var sel = personSelect(uniform, 'Inpatient week of ' + fmtDate(wk));
+        var isCurrent = today >= wk && today <= addDaysISO(wk, 6);
+        sel.addEventListener('change', function () {
+          sel.disabled = true;
+          applyCoverage(days, sel.value).then(function () {
+            sel.disabled = false; sel.classList.add('cell-saved');
+            showMessage('Inpatient week of ' + fmtDate(wk) + ' updated' +
+              (sel.value ? ' — ' + personName(sel.value) : ' — cleared') + '.', 'ok');
+            renderInpatient(main);
+          }).catch(function (e) {
+            sel.disabled = false;
+            showMessage('Save failed: ' + errText(e), 'error');
+          });
+        });
+        var details = el('details');
+        details.appendChild(el('summary', { text: covering.length && !uniform
+          ? 'Mixed — edit days' : 'Edit days' }));
+        var dayGrid = el('div', { class: 'field-row' });
+        days.forEach(function (date) {
+          var dSel = personSelect(byDate[date] || '', 'Inpatient ' + fmtDate(date));
+          dSel.addEventListener('change', function () {
+            dSel.disabled = true;
+            applyCoverage([date], dSel.value).then(function () {
+              dSel.disabled = false; dSel.classList.add('cell-saved');
+              showMessage('Inpatient ' + fmtDate(date) + ' updated.', 'ok');
+            }).catch(function (e) {
+              dSel.disabled = false;
+              showMessage('Save failed: ' + errText(e), 'error');
+            });
+          });
+          dayGrid.appendChild(el('div', { class: 'field' }, [
+            el('label', { text: ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][parseISO(date).getDay()] +
+              ' ' + fmtShort(date) }), dSel]));
+        });
+        details.appendChild(dayGrid);
+        var tr = el('tr', isCurrent ? { class: 'current-row' } : null, [
+          el('td', { text: fmtShort(wk) + ' – ' + fmtShort(addDaysISO(wk, 6)) +
+            (isCurrent ? ' (this week)' : '') }),
+          el('td', null, [sel]),
+          el('td', null, [details])
+        ]);
+        table.appendChild(tr);
+      })(wk);
+    }
+    wrap.appendChild(el('div', { class: 'edit-grid-wrap' }, [table]));
+  }).catch(function (e) { errorCard(wrap, 'Could not load inpatient coverage', e); });
+}
+
 // ---------- view router + init ----------
 var THEMES = [
   ['uk-blue', 'UK Blue'], ['dark', 'Dark'], ['slate', 'Slate'],
@@ -3021,6 +3141,7 @@ function renderView() {
     case 'changelog': if (isEditor()) renderChangeLog(main); else state.view = 'week', renderWeek(main); break;
     case 'admin': if (isAdmin()) renderAdmin(main); else state.view = 'week', renderWeek(main); break;
     case 'template': if (isEditor()) renderTemplate(main); else state.view = 'week', renderWeek(main); break;
+    case 'inpatient': if (isEditor()) renderInpatient(main); else state.view = 'week', renderWeek(main); break;
     case 'account': if (isEditor()) renderAccount(main); else state.view = 'week', renderWeek(main); break;
     default: renderWeek(main);
   }

@@ -303,3 +303,4 @@ th{background:color-mix(in srgb,var(--accent) 10%,var(--card))}
 .half-label{display:block;font-size:.72rem;font-weight:700;color:var(--muted);margin:3px 0 1px}
 .grid-filter{width:280px;max-width:100%;margin:0 0 8px}
 .edit-grid-wrap td select{margin-bottom:2px}
+.current-row{background:var(--accent-soft,#e8f0fe)}
