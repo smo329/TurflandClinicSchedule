@@ -314,7 +314,7 @@ function navItems() {
   var items = PUBLIC_VIEWS.slice();
   if (isEditor()) {
     items.push(['people', 'People'], ['edit', 'Edit Week'], ['people-editor', 'People Editor'],
-      ['rotations-editor', 'Rotation Blocks'], ['changelog', 'Change Log'], ['account', 'Account']);
+      ['rotations-editor', 'Rotation Blocks'], ['template', 'Master Template'], ['changelog', 'Change Log'], ['account', 'Account']);
   }
   if (isAdmin()) items.push(['admin', 'Manage Editors']);
   return items;
@@ -2345,6 +2345,169 @@ function renderAdmin(main) {
   loadEditors();
 }
 
+
+// ---------- Master Template ----------
+function renderTemplate(main) {
+  loadingInto(main, 'Loading master template…');
+  sb.from('default_patterns').select('*').limit(3000).then(function (r) {
+    if (r.error) throw r.error;
+    clear(main);
+    var patterns = {};
+    (r.data || []).forEach(function (p) {
+      patterns[p.person_id + '|' + p.weekday + '|' + p.half] = p.status_id;
+    });
+    main.appendChild(el('h2', { text: 'Master Template' }));
+    main.appendChild(el('p', { class: 'muted',
+      text: 'The usual weekly schedule. Edit cells here once, then stamp the template onto a date range below. Stamping never touches Out/Holiday entries already in place unless you choose overwrite.' }));
+
+    // Stamp panel
+    var stampCard = el('section', { class: 'card' });
+    stampCard.appendChild(el('h3', { text: 'Stamp template to a date range' }));
+    var fromWeek = el('input', { type: 'date', value: mondayOfISO(todayISO()), 'aria-label': 'Stamp from week' });
+    var toWeek = el('input', { type: 'date', value: mondayOfISO(todayISO()), 'aria-label': 'Stamp through week' });
+    var mode = el('select', { 'aria-label': 'Stamp mode' }, [
+      el('option', { value: 'blanks', text: 'Fill blank cells only' }),
+      el('option', { value: 'overwrite', text: 'Overwrite existing (keeps Out/Holiday)' }),
+      el('option', { value: 'overwrite-all', text: 'Overwrite everything' })
+    ]);
+    var stampMsg = el('p', { class: 'small', 'aria-live': 'polite' });
+    var stampBtn = el('button', { type: 'button', text: 'Stamp template', onclick: function () {
+      var start = mondayOfISO(fromWeek.value), end = mondayOfISO(toWeek.value);
+      if (!fromWeek.value || !toWeek.value || end < start) {
+        stampMsg.textContent = 'Check the date range.'; return;
+      }
+      var weeks = [];
+      for (var w = start; w <= end && weeks.length < 60; w = addDaysISO(w, 7)) weeks.push(w);
+      stampBtn.disabled = true; stampMsg.textContent = 'Checking existing schedule…';
+      sb.from('assignments').select('person_id,date,half,status_id')
+        .gte('date', start).lte('date', addDaysISO(end, 4)).limit(20000)
+        .then(function (res) {
+          if (res.error) throw res.error;
+          var existing = {};
+          (res.data || []).forEach(function (a) {
+            existing[a.person_id + '|' + a.date + '|' + a.half] = a.status_id;
+          });
+          var jobs = [];
+          weeks.forEach(function (wk) {
+            Object.keys(patterns).forEach(function (key) {
+              var parts = key.split('|');
+              var person = state.peopleById[parts[0]];
+              if (!person || person.active === false) return;
+              var date = addDaysISO(wk, Number(parts[1]) - 1);
+              if (person.start_date && date < person.start_date) return;
+              if (person.end_date && date > person.end_date) return;
+              var cur = existing[parts[0] + '|' + date + '|' + parts[2]];
+              if (cur === patterns[key]) return;
+              if (cur && mode.value === 'blanks') return;
+              if (cur && mode.value === 'overwrite') {
+                var curStatus = state.statusById[cur];
+                if (curStatus && hasComponent(curStatus, ['Out', 'Holiday'])) return;
+              }
+              jobs.push({ person_id: parts[0], date: date, half: parts[2],
+                status_id: patterns[key], source: 'template',
+                updated_by: state.user ? state.user.id : null,
+                updated_at: new Date().toISOString() });
+            });
+          });
+          if (!jobs.length) {
+            stampBtn.disabled = false;
+            stampMsg.textContent = 'Nothing to stamp — those weeks already match.';
+            return null;
+          }
+          if (!window.confirm('Stamp ' + jobs.length + ' cell(s) across ' + weeks.length +
+              ' week(s)? Mode: ' + mode.options[mode.selectedIndex].text + '.')) {
+            stampBtn.disabled = false; stampMsg.textContent = ''; return null;
+          }
+          stampMsg.textContent = 'Stamping ' + jobs.length + ' cells…';
+          var chunks = [];
+          for (var i = 0; i < jobs.length; i += 500) chunks.push(jobs.slice(i, i + 500));
+          return chunks.reduce(function (chain, chunk) {
+            return chain.then(function () {
+              return sb.from('assignments').upsert(chunk,
+                { onConflict: 'person_id,date,half' }).then(function (rr) {
+                if (rr.error) throw rr.error;
+              });
+            });
+          }, Promise.resolve()).then(function () {
+            stampBtn.disabled = false;
+            stampMsg.textContent = 'Stamped ' + jobs.length + ' cell(s) across ' + weeks.length + ' week(s).';
+            showMessage('Template stamped.', 'ok');
+          });
+        }).catch(function (e) {
+          stampBtn.disabled = false;
+          stampMsg.textContent = 'Stamp failed: ' + errText(e);
+        });
+    } });
+    stampCard.appendChild(el('div', { class: 'field-row' }, [
+      el('div', { class: 'field' }, [el('label', { text: 'From week of' }), fromWeek]),
+      el('div', { class: 'field' }, [el('label', { text: 'Through week of' }), toWeek]),
+      el('div', { class: 'field' }, [el('label', { text: 'Mode' }), mode])
+    ]));
+    stampCard.appendChild(el('div', { class: 'toolbar' }, [stampBtn]));
+    stampCard.appendChild(stampMsg);
+    main.appendChild(stampCard);
+
+    // Template grid
+    var statusLine = el('p', { class: 'small', 'aria-live': 'polite' });
+    main.appendChild(statusLine);
+    var table = el('table', { 'aria-label': 'Master template' });
+    var head = el('tr', null, [el('th', { scope: 'col', text: 'Person' })]);
+    for (var di = 0; di < 5; di++) {
+      ['AM', 'PM'].forEach(function (half) {
+        head.appendChild(el('th', { scope: 'col', text: DAY_NAMES[di] + ' ' + half }));
+      });
+    }
+    table.appendChild(head);
+    var people = state.people.filter(function (p) { return p.active !== false; })
+      .sort(sortPeople);
+    var lastGroup = null;
+    people.forEach(function (person) {
+      var group = person.type + (person.team ? ' · ' + person.team : '');
+      if (group !== lastGroup) {
+        lastGroup = group;
+        var gr = el('tr', { class: 'group-row' });
+        var gtd = el('td', { text: group }); gtd.colSpan = 11;
+        gr.appendChild(gtd); table.appendChild(gr);
+      }
+      var tr = el('tr', null, [el('td', { text: person.display_name })]);
+      for (var wd = 1; wd <= 5; wd++) {
+        ['AM', 'PM'].forEach(function (half) {
+          var key = person.id + '|' + wd + '|' + half;
+          var sel = statusSelect(patterns[key] || '',
+            person.display_name + ' template ' + DAY_NAMES[wd - 1] + ' ' + half, person);
+          sel.addEventListener('change', function () {
+            sel.disabled = true;
+            var done = function () { sel.disabled = false; };
+            if (!sel.value) {
+              delete patterns[key];
+              sb.from('default_patterns').delete()
+                .eq('person_id', person.id).eq('weekday', wd).eq('half', half)
+                .then(function (rr) {
+                  done();
+                  if (rr.error) throw rr.error;
+                  statusLine.textContent = 'Template cleared: ' + person.display_name + ' ' + DAY_NAMES[wd - 1] + ' ' + half + '.';
+                }).catch(function (e) { statusLine.textContent = 'Save failed: ' + errText(e); });
+            } else {
+              patterns[key] = sel.value;
+              sb.from('default_patterns').upsert({
+                person_id: person.id, weekday: wd, half: half, status_id: sel.value
+              }, { onConflict: 'person_id,weekday,half' }).then(function (rr) {
+                done();
+                if (rr.error) throw rr.error;
+                sel.classList.add('cell-saved');
+                statusLine.textContent = 'Template saved: ' + person.display_name + ' ' + DAY_NAMES[wd - 1] + ' ' + half + '.';
+              }).catch(function (e) { statusLine.textContent = 'Save failed: ' + errText(e); });
+            }
+          });
+          tr.appendChild(el('td', null, [sel]));
+        });
+      }
+      table.appendChild(tr);
+    });
+    main.appendChild(el('div', { class: 'edit-grid-wrap' }, [table]));
+  }).catch(function (e) { errorCard(main, 'Could not load the master template', e); });
+}
+
 // ---------- view router + init ----------
 var THEMES = [
   ['uk-blue', 'UK Blue'], ['dark', 'Dark'], ['slate', 'Slate'],
@@ -2459,6 +2622,7 @@ function renderView() {
     case 'rotations-editor': if (isEditor()) renderRotationsEditor(main); else state.view = 'week', renderWeek(main); break;
     case 'changelog': if (isEditor()) renderChangeLog(main); else state.view = 'week', renderWeek(main); break;
     case 'admin': if (isAdmin()) renderAdmin(main); else state.view = 'week', renderWeek(main); break;
+    case 'template': if (isEditor()) renderTemplate(main); else state.view = 'week', renderWeek(main); break;
     case 'account': if (isEditor()) renderAccount(main); else state.view = 'week', renderWeek(main); break;
     default: renderWeek(main);
   }
