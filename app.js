@@ -274,7 +274,7 @@ function refreshSession() {
 
 // ---------- navigation ----------
 var PUBLIC_VIEWS = [
-  ['week', 'Week'], ['blocks', 'Resident Blocks'], ['provider', 'Provider Search'], ['coverage', 'Coverage'], ['people', 'People']
+  ['week', 'Week'], ['blocks', 'Resident Blocks'], ['provider', 'Provider Search'], ['coverage', 'Coverage']
 ];
 function navItems() {
   var items = PUBLIC_VIEWS.slice();
