@@ -1690,8 +1690,21 @@ function drawRotationsEditor(main, blocks) {
     blocks.forEach(function (block) {
       var section = el('div');
       section.appendChild(el('h3', { text: (block.label || block.header || 'Block') + ' · ' + fmtDate(block.start_date) + ' – ' + fmtDate(block.end_date) }));
+      var startInput = el('input', { type: 'date', value: block.start_date || '',
+        'aria-label': 'Start date for ' + (block.label || 'block') });
+      var endInput = el('input', { type: 'date', value: block.end_date || '',
+        'aria-label': 'End date for ' + (block.label || 'block') });
       section.appendChild(el('div', { class: 'toolbar' }, [
-        el('button', { type: 'button', class: 'secondary', onclick: function () { editingBlock = block; drawBlockForm(); window.scrollTo(0, 0); } }, ['Edit block']),
+        startInput, el('span', { text: '–' }), endInput,
+        el('button', { type: 'button', class: 'secondary', onclick: function () {
+          if (!startInput.value || !endInput.value) { showMessage('Block needs start and end dates.', 'warning'); return; }
+          sb.from('rotation_blocks').update({ start_date: startInput.value, end_date: endInput.value })
+            .eq('id', block.id).then(function (r) {
+              if (r.error) throw r.error;
+              showMessage('Block dates saved: ' + fmtDate(startInput.value) + ' – ' + fmtDate(endInput.value) + '.', 'ok');
+              reload();
+            }).catch(function (e) { showMessage('Save failed: ' + errText(e), 'error'); });
+        } }, ['Save dates (' + fmtShort(block.start_date) + ' – ' + fmtShort(block.end_date) + ')']),
         el('button', { type: 'button', class: 'danger', onclick: function () {
           if (!window.confirm('Delete this block and its rotations?')) return;
           sb.from('rotations').delete().eq('block_id', block.id).then(function (r) {
@@ -1709,12 +1722,26 @@ function drawRotationsEditor(main, blocks) {
         if (r.error) throw r.error;
         clear(rotWrap);
         var table = el('table', { 'aria-label': 'Rotations in block' });
-        table.appendChild(el('tr', null, ['Person', 'Rotation', 'Kind', ''].map(function (h) { return el('th', { text: h, scope: 'col' }); })));
+        table.appendChild(el('tr', null, ['Person', 'Rotation', ''].map(function (h) { return el('th', { text: h, scope: 'col' }); })));
         (r.data || []).forEach(function (rot) {
+          var rotInput = el('input', { type: 'text', value: rot.rotation_text || '',
+            'aria-label': 'Rotation for ' + personName(rot.person_id, rot.person_raw) });
+          rotInput.addEventListener('change', function () {
+            rotInput.disabled = true;
+            sb.from('rotations').update({ rotation_text: rotInput.value.trim() || null })
+              .eq('id', rot.id).then(function (rr) {
+                rotInput.disabled = false;
+                if (rr.error) throw rr.error;
+                rotInput.classList.add('cell-saved');
+                showMessage('Rotation saved for ' + personName(rot.person_id, rot.person_raw) + '.', 'ok');
+              }).catch(function (e) {
+                rotInput.disabled = false; rotInput.classList.add('cell-error');
+                showMessage('Save failed: ' + errText(e), 'error');
+              });
+          });
           table.appendChild(el('tr', null, [
             el('td', { text: personName(rot.person_id, rot.person_raw) }),
-            el('td', { text: rot.rotation_text || '' }),
-            el('td', { text: rot.kind || '' }),
+            el('td', null, [rotInput]),
             el('td', null, [el('button', { type: 'button', class: 'danger', onclick: function () {
               sb.from('rotations').delete().eq('id', rot.id).then(function (rr) {
                 if (rr.error) throw rr.error;
@@ -1729,9 +1756,8 @@ function drawRotationsEditor(main, blocks) {
         personSel.setAttribute('aria-label', 'Rotation person');
         var rawName = el('input', { type: 'text', placeholder: '…or raw name', 'aria-label': 'Raw person name' });
         var rotText = el('input', { type: 'text', placeholder: 'Rotation text', 'aria-label': 'Rotation text' });
-        var kind = el('input', { type: 'text', placeholder: 'Kind (optional)', 'aria-label': 'Rotation kind' });
         rotWrap.appendChild(el('div', { class: 'toolbar' }, [
-          personSel, rawName, rotText, kind,
+          personSel, rawName, rotText,
           el('button', { type: 'button', onclick: function () {
             if (!personSel.value && !rawName.value.trim()) { showMessage('Pick a person or enter a raw name.', 'warning'); return; }
             sb.from('rotations').insert({
@@ -1739,7 +1765,7 @@ function drawRotationsEditor(main, blocks) {
               person_raw: rawName.value.trim() || null,
               block_id: block.id,
               rotation_text: rotText.value.trim() || null,
-              kind: kind.value.trim() || null
+              kind: 'block'
             }).then(function (rr) {
               if (rr.error) throw rr.error;
               showMessage('Rotation added.', 'ok'); reload();
