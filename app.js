@@ -844,7 +844,7 @@ function absencesPanel(d) {
   // coverage_notes rows with no derived absence
   Object.keys(covByPerson).forEach(function (pid) {
     var cov = covByPerson[pid];
-    if (!cov.coverage_text && !cov.note_override && !cov.dates_text) return;
+    if (!cov.dates_text) return; // orphan note/coverage with no absence dates
     rows.push({
       person_id: pid,
       name: personName(pid), dates: cov.dates_text || '', note: cov.note_override || '',
