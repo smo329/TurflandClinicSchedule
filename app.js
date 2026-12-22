@@ -354,8 +354,8 @@ function drawWeek(main, d) {
   var map = assignmentMap(d.assignments);
   main.appendChild(weekToolbar(d.weekStart, function (w) { state.weekStart = w; storeWeek('turfland-week', w); renderWeek(main); }, [
     el('span', { class: 'spacer' }),
-    el('button', { type: 'button', class: 'secondary', onclick: function () { printWeek('landscape'); } }, ['Print 11×17 landscape']),
-    el('button', { type: 'button', class: 'secondary', onclick: function () { printWeek('portrait'); } }, ['Print letter portrait'])
+    el('button', { type: 'button', class: 'secondary', onclick: function () { printWeek('landscape'); } }, ['Print Landscape']),
+    el('button', { type: 'button', class: 'secondary', onclick: function () { printWeek('portrait'); } }, ['Print Portrait'])
   ]));
 
   // half-day notes lookup (jsonb: object keyed variously, or array)
