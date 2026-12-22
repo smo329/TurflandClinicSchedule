@@ -2912,7 +2912,7 @@ function renderInpatient(main) {
   clear(main);
   main.appendChild(el('h2', { text: 'Inpatient Coverage' }));
   main.appendChild(el('p', { class: 'muted small',
-    text: 'Pick the covering faculty for a week (Mon–Sun) and the calendar weeks update to Inpatient Mon–Fri. Expand a week to change individual days.' }));
+    text: 'Pick the covering faculty for a week (Sat–Fri, handed off Friday PM after clinic closes — all day Friday is Inpatient) and the calendar updates Mon–Fri. Expand a week to change individual days.' }));
   var wrap = el('div');
   main.appendChild(wrap);
   var today = todayISO();
@@ -2968,9 +2968,9 @@ function renderInpatient(main) {
     }
     var table = el('table', { 'aria-label': 'Inpatient coverage by week' });
     table.appendChild(el('tr', null, [
-      el('th', { text: 'Week (Mon–Sun)' }), el('th', { text: 'Covering faculty' }),
+      el('th', { text: 'Week (Sat–Fri)' }), el('th', { text: 'Covering faculty' }),
       el('th', { text: 'Days' })]));
-    var firstMonday = mondayOfISO(fyStart);
+    var firstMonday = addDaysISO(mondayOfISO(fyStart), -2); // Saturday start
     for (var wk = firstMonday; wk <= fyEnd; wk = addDaysISO(wk, 7)) {
       (function (wk) {
         var days = [];
