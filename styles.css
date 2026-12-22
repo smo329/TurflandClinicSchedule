@@ -101,7 +101,7 @@ summary{cursor:pointer;font-weight:700}
   .day-grid-wrap{overflow:visible}
   .day-grid{grid-template-columns:repeat(5,1fr);grid-template-rows:auto 1fr 1fr;min-width:0;gap:8px}
   .day-card{box-shadow:none;break-inside:auto}
-  .print-only{display:block}
+  .print-only{display:block!important}
   .panels input,.panels select,.panels button,.coverage-picker,.chip-x{display:none!important}
   .block-cell{border:none!important}
   .card{box-shadow:none;break-inside:avoid}
@@ -117,8 +117,10 @@ summary{cursor:pointer;font-weight:700}
   body.print-portrait .day-card h3{font-size:9pt}
   body.print-portrait .team-col li,body.print-portrait .plain-list li{font-size:7.5pt}
   body.print-portrait .clinic-total{padding:0 6px}
-  body.print-portrait .day-grid-wrap,body.print-portrait .panels{display:none!important}
-  body.print-landscape .day-grid-wrap,body.print-landscape .panels{display:none!important}
+  body.print-portrait .day-grid-wrap{display:none!important}
+  body.print-portrait .panels{break-before:page}
+  body.print-landscape .day-grid-wrap{display:none!important}
+  body.print-landscape .panels{break-before:page}
   body.print-landscape .print-landscape-sheet{display:block}
   .pl-weekof{text-align:center;font-weight:700;font-size:16pt;margin-bottom:4px}
   .pl-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11pt}
