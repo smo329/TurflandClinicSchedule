@@ -250,3 +250,12 @@ th{background:color-mix(in srgb,var(--accent) 10%,var(--card))}
 }
 .admin-advanced summary{cursor:pointer;font-weight:700;padding:4px 0}
 .admin-advanced .card{box-shadow:none;margin-top:12px}
+
+/* Header sign-in: clearly typeable fields + visible button */
+.auth-area input{background:#fff;color:#12212f;border:2px solid rgba(255,255,255,.65);cursor:text}
+.auth-area input::placeholder{color:#5b6b7a}
+.auth-area input:focus{outline:3px solid #ffb81c;outline-offset:1px;border-color:#ffb81c;background:#fff}
+.auth-area form button[type="submit"]{background:#ffb81c;color:#231a00;border:2px solid #ffb81c;font-weight:700}
+.auth-area form button[type="submit"]:hover{background:#ffc94d}
+.auth-area .secondary{background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.6)}
+.auth-area .secondary:hover{background:rgba(255,255,255,.3)}
