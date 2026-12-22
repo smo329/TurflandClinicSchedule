@@ -1510,14 +1510,13 @@ function stackGrid(table) {
         am.textContent = am.textContent.replace(/ AM$/, '');
         pm.remove();
       } else {
-        var amSel = am.querySelector('select'), pmSel = pm.querySelector('select');
-        if (amSel && pmSel) {
-          clear(am);
-          am.appendChild(el('label', { class: 'half-label', text: 'AM' }));
-          am.appendChild(amSel);
-          am.appendChild(el('label', { class: 'half-label', text: 'PM' }));
-          am.appendChild(pmSel);
-        }
+        var amKids = Array.prototype.slice.call(am.childNodes);
+        var pmKids = Array.prototype.slice.call(pm.childNodes);
+        clear(am);
+        am.appendChild(el('label', { class: 'half-label', text: 'AM' }));
+        amKids.forEach(function (k) { am.appendChild(k); });
+        am.appendChild(el('label', { class: 'half-label', text: 'PM' }));
+        pmKids.forEach(function (k) { am.appendChild(k); });
         pm.remove();
       }
     }
@@ -2507,7 +2506,7 @@ function renderTemplate(main) {
     clear(main);
     var patterns = {};
     (r.data || []).forEach(function (p) {
-      patterns[p.person_id + '|' + p.weekday + '|' + p.half] = p.status_id;
+      patterns[p.person_id + '|' + p.weekday + '|' + p.half + '|' + (p.week_group || 'all')] = p.status_id;
     });
     main.appendChild(el('h2', { text: 'Master Template' }));
     main.appendChild(el('p', { class: 'muted',
@@ -2545,6 +2544,10 @@ function renderTemplate(main) {
               var person = state.peopleById[parts[0]];
               if (!person || person.active === false) return;
               var date = addDaysISO(wk, Number(parts[1]) - 1);
+              var weekOfMonth = Math.ceil(Number(date.slice(8, 10)) / 7);
+              var group = parts[3] || 'all';
+              if (group === 'odd' && weekOfMonth % 2 === 0) return;
+              if (group === 'even' && weekOfMonth % 2 === 1) return;
               if (person.start_date && date < person.start_date) return;
               if (person.end_date && date > person.end_date) return;
               var cur = existing[parts[0] + '|' + date + '|' + parts[2]];
@@ -2851,38 +2854,50 @@ function renderTemplate(main) {
         gr.appendChild(gtd); table.appendChild(gr);
       }
       var tr = el('tr', null, [el('td', { text: person.display_name })]);
-      for (var wd = 1; wd <= 5; wd++) {
+      for (var wd = 1; wd <= 5; wd++) (function (wd) {
         ['AM', 'PM'].forEach(function (half) {
-          var key = person.id + '|' + wd + '|' + half;
-          var sel = statusSelect(patterns[key] || '',
-            person.display_name + ' template ' + DAY_NAMES[wd - 1] + ' ' + half, person);
-          sel.addEventListener('change', function () {
-            sel.disabled = true;
-            var done = function () { sel.disabled = false; };
-            if (!sel.value) {
-              delete patterns[key];
-              sb.from('default_patterns').delete()
-                .eq('person_id', person.id).eq('weekday', wd).eq('half', half)
-                .then(function (rr) {
+          var td = el('td');
+          var hasVariant = patterns[person.id + '|' + wd + '|' + half + '|odd'] ||
+            patterns[person.id + '|' + wd + '|' + half + '|even'];
+          var groups = hasVariant ? [['odd', '1st/3rd/5th'], ['even', '2nd/4th']]
+            : [['all', '']];
+          groups.forEach(function (g) {
+            var group = g[0];
+            var key = person.id + '|' + wd + '|' + half + '|' + group;
+            if (g[1]) td.appendChild(el('label', { class: 'half-label', text: g[1] }));
+            var sel = statusSelect(patterns[key] || '',
+              person.display_name + ' template ' + DAY_NAMES[wd - 1] + ' ' + half + ' ' + g[1], person);
+            sel.addEventListener('change', function () {
+              sel.disabled = true;
+              var done = function () { sel.disabled = false; };
+              if (!sel.value) {
+                delete patterns[key];
+                sb.from('default_patterns').delete()
+                  .eq('person_id', person.id).eq('weekday', wd).eq('half', half)
+                  .eq('week_group', group)
+                  .then(function (rr) {
+                    done();
+                    if (rr.error) throw rr.error;
+                    statusLine.textContent = 'Template cleared: ' + person.display_name + ' ' + DAY_NAMES[wd - 1] + ' ' + half + '.';
+                  }).catch(function (e) { statusLine.textContent = 'Save failed: ' + errText(e); });
+              } else {
+                patterns[key] = sel.value;
+                sb.from('default_patterns').upsert({
+                  person_id: person.id, weekday: wd, half: half, status_id: sel.value,
+                  week_group: group
+                }, { onConflict: 'person_id,weekday,half,week_group' }).then(function (rr) {
                   done();
                   if (rr.error) throw rr.error;
-                  statusLine.textContent = 'Template cleared: ' + person.display_name + ' ' + DAY_NAMES[wd - 1] + ' ' + half + '.';
+                  sel.classList.add('cell-saved');
+                  statusLine.textContent = 'Template saved: ' + person.display_name + ' ' + DAY_NAMES[wd - 1] + ' ' + half + '.';
                 }).catch(function (e) { statusLine.textContent = 'Save failed: ' + errText(e); });
-            } else {
-              patterns[key] = sel.value;
-              sb.from('default_patterns').upsert({
-                person_id: person.id, weekday: wd, half: half, status_id: sel.value
-              }, { onConflict: 'person_id,weekday,half' }).then(function (rr) {
-                done();
-                if (rr.error) throw rr.error;
-                sel.classList.add('cell-saved');
-                statusLine.textContent = 'Template saved: ' + person.display_name + ' ' + DAY_NAMES[wd - 1] + ' ' + half + '.';
-              }).catch(function (e) { statusLine.textContent = 'Save failed: ' + errText(e); });
-            }
+              }
+            });
+            td.appendChild(sel);
           });
-          tr.appendChild(el('td', null, [sel]));
+          tr.appendChild(td);
         });
-      }
+      })(wd);
       table.appendChild(tr);
     });
     stackGrid(table);
