@@ -57,7 +57,7 @@ var state = {
   view: (function () {
     try {
       var v = new URLSearchParams(window.location.search).get('view');
-      return ['week', 'blocks', 'provider', 'coverage', 'people'].indexOf(v) !== -1 ? v : 'week';
+      return ['week', 'blocks', 'provider', 'coverage'].indexOf(v) !== -1 ? v : 'week';
     } catch (e) { return 'week'; }
   })(),
   people: [], peopleById: {},
@@ -279,7 +279,7 @@ var PUBLIC_VIEWS = [
 function navItems() {
   var items = PUBLIC_VIEWS.slice();
   if (isEditor()) {
-    items.push(['edit', 'Edit Week'], ['people-editor', 'People Editor'],
+    items.push(['people', 'People'], ['edit', 'Edit Week'], ['people-editor', 'People Editor'],
       ['rotations-editor', 'Rotation Blocks'], ['changelog', 'Change Log'], ['account', 'Account']);
   }
   if (isAdmin()) items.push(['admin', 'Admin']);
@@ -2159,7 +2159,7 @@ function renderView() {
     case 'blocks': renderResidentBlocks(main); break;
     case 'provider': renderProvider(main); break;
     case 'coverage': renderCoverage(main); break;
-    case 'people': renderPeople(main); break;
+    case 'people': if (isEditor()) renderPeople(main); else state.view = 'week', renderWeek(main); break;
     case 'edit': if (isEditor()) renderEditWeek(main); else state.view = 'week', renderWeek(main); break;
     case 'people-editor': if (isEditor()) renderPeopleEditor(main); else state.view = 'week', renderWeek(main); break;
     case 'rotations-editor': if (isEditor()) renderRotationsEditor(main); else state.view = 'week', renderWeek(main); break;
