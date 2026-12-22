@@ -873,10 +873,23 @@ function renderPeople(main) {
 }
 
 // ---------- Edit Week ----------
-function statusSelect(currentId, ariaLabel) {
+var RESIDENT_STATUSES = ['Clinic', 'Admin', 'Out', 'Polk Dalton', 'Same Day Clinic',
+  'Pediatrics', 'Transform Health', 'Derm', 'OBGYN', 'Inter. Med.', 'Inpatient',
+  'Holiday', 'Called In', 'FAO'];
+function statusSelect(currentId, ariaLabel, person) {
   var sel = el('select', { 'aria-label': ariaLabel });
   sel.appendChild(el('option', { value: '', text: '—' }));
-  state.statuses.filter(function (s) { return s.active !== false || String(s.id) === String(currentId); })
+  var allowed = person && person.type === 'Resident' ? RESIDENT_STATUSES : null;
+  var list = state.statuses.filter(function (s) {
+    if (String(s.id) === String(currentId)) return true; // never hide an existing value
+    if (s.active === false) return false;
+    return !allowed || allowed.indexOf(s.name) !== -1;
+  });
+  if (allowed) list.sort(function (a, b) {
+    var ia = allowed.indexOf(a.name), ib = allowed.indexOf(b.name);
+    return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+  });
+  list
     .forEach(function (s) {
       sel.appendChild(el('option', { value: s.id, text: s.name, selected: String(s.id) === String(currentId) }));
     });
@@ -1034,7 +1047,7 @@ function drawEditWeek(main, d) {
             var date = addDaysISO(d.weekStart, di2);
             var existing = map[person.id + '|' + date + '|' + half];
             var sel = statusSelect(existing ? existing.status_id : '',
-              person.display_name + ' ' + DAY_NAMES[di2] + ' ' + half + ' status');
+              person.display_name + ' ' + DAY_NAMES[di2] + ' ' + half + ' status', person);
             sel.addEventListener('change', function () {
               sel.disabled = true;
               statusLine.textContent = 'Saving ' + person.display_name + ' ' + DAY_NAMES[di2] + ' ' + half + '…';
