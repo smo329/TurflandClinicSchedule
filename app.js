@@ -1494,6 +1494,51 @@ function fm3PrepDay(startISO) {
   var back = { 0: 2, 1: 3, 2: 4, 3: 2, 4: 2, 5: 2, 6: 4 }[dow];
   return addDaysISO(startISO, -back);
 }
+
+// Stack AM/PM selects into one column per day + name filter
+function stackGrid(table) {
+  var rows = table.querySelectorAll('tr');
+  rows.forEach(function (tr, ri) {
+    var cells = Array.prototype.slice.call(tr.children);
+    if (cells.length !== 11) { // group rows span all
+      if (cells.length === 1 && cells[0].colSpan === 11) cells[0].colSpan = 6;
+      return;
+    }
+    for (var d = 0; d < 5; d++) {
+      var am = cells[1 + d * 2], pm = cells[2 + d * 2];
+      if (ri === 0) {
+        am.textContent = am.textContent.replace(/ AM$/, '');
+        pm.remove();
+      } else {
+        var amSel = am.querySelector('select'), pmSel = pm.querySelector('select');
+        if (amSel && pmSel) {
+          clear(am);
+          am.appendChild(el('label', { class: 'half-label', text: 'AM' }));
+          am.appendChild(amSel);
+          am.appendChild(el('label', { class: 'half-label', text: 'PM' }));
+          am.appendChild(pmSel);
+        }
+        pm.remove();
+      }
+    }
+  });
+}
+function gridFilter(table, placeholder) {
+  var input = el('input', { type: 'search', placeholder: placeholder || 'Filter by name…',
+    'aria-label': 'Filter people by name', class: 'grid-filter' });
+  input.addEventListener('input', function () {
+    var q = input.value.trim().toLowerCase();
+    table.querySelectorAll('tr').forEach(function (tr, ri) {
+      if (ri === 0) return;
+      var first = tr.children[0];
+      if (!first) return;
+      if (first.colSpan > 1) { tr.style.display = q ? 'none' : ''; return; }
+      tr.style.display = (!q || first.textContent.toLowerCase().indexOf(q) !== -1) ? '' : 'none';
+    });
+  });
+  return input;
+}
+
 function renderEditWeek(main) {
   var weekStart = state.editWeekStart;
   var weekEnd = addDaysISO(weekStart, 4);
@@ -1736,6 +1781,8 @@ function drawEditWeek(main, d) {
       }
       table.appendChild(tr);
     });
+    stackGrid(table);
+    gridWrap.appendChild(gridFilter(table));
     gridWrap.appendChild(el('div', { class: 'edit-grid-wrap' }, [table]));
   }
   showAll.addEventListener('change', drawGrid);
@@ -2837,6 +2884,8 @@ function renderTemplate(main) {
       }
       table.appendChild(tr);
     });
+    stackGrid(table);
+    main.appendChild(gridFilter(table));
     main.appendChild(el('div', { class: 'edit-grid-wrap' }, [table]));
   }).catch(function (e) { errorCard(main, 'Could not load the master template', e); });
 }

@@ -300,3 +300,6 @@ th{background:color-mix(in srgb,var(--accent) 10%,var(--card))}
 .edit-grid-wrap th:first-child,.edit-grid-wrap td:first-child{width:150px}
 .edit-grid-wrap select{width:100%;max-width:100%}
 .edit-grid-wrap td{padding:4px}
+.half-label{display:block;font-size:.72rem;font-weight:700;color:var(--muted);margin:3px 0 1px}
+.grid-filter{width:280px;max-width:100%;margin:0 0 8px}
+.edit-grid-wrap td select{margin-bottom:2px}
