@@ -57,7 +57,7 @@ function pgyLabel(person) {
   if (person.pgy_start_fy && person.pgy_start_fy > fy) return 'PGY1 in FY' + String(person.pgy_start_fy).slice(2);
   var n = pgyForFY(person, fy);
   if (n == null) return '';
-  return n > 4 ? 'Graduated' : 'PGY' + n;
+  return (n > 4 || (n === 4 && !person.stays_pgy4)) ? 'Graduated' : 'PGY' + n;
 }
 function fmtDate(iso) { if (!iso) return ''; var d = parseISO(iso); return MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear(); }
 function fmtShort(iso) { var d = parseISO(iso); return MONTHS[d.getMonth()] + ' ' + d.getDate(); }
