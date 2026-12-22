@@ -2958,6 +2958,13 @@ function renderAccount(main) {
   card.appendChild(el('h2', { text: 'Account' }));
   card.appendChild(el('p', { text: 'Signed in as ' + (state.profile.display_name || state.profile.username) +
     ' (' + state.profile.username + ', ' + state.profile.role + ').' }));
+  var acctStatus = el('p', { class: 'acct-status', 'aria-live': 'polite' });
+  card.appendChild(acctStatus);
+  function acctMsg(text, ok) {
+    acctStatus.textContent = text;
+    acctStatus.className = 'acct-status ' + (ok ? 'ok-text' : 'error-text');
+    showMessage(text, ok ? 'ok' : 'error');
+  }
   card.appendChild(el('h3', { text: 'Display name' }));
   var nameInput = el('input', { type: 'text', value: state.profile.display_name || '',
     placeholder: 'Your name', 'aria-label': 'Display name' });
@@ -2968,8 +2975,8 @@ function renderAccount(main) {
           if (r.error) throw r.error;
           state.profile.display_name = nameInput.value.trim() || null;
           renderAuth();
-          showMessage('Display name saved.', 'ok');
-        }).catch(function (e) { showMessage('Save failed: ' + errText(e), 'error'); });
+          acctMsg('✓ Display name saved.', true);
+        }).catch(function (e) { acctMsg('Save failed: ' + errText(e), false); });
     } }, ['Save name'])]));
   card.appendChild(el('h3', { text: 'Username' }));
   var usernameInput = el('input', { type: 'text', value: state.profile.username,
@@ -2994,10 +3001,10 @@ function renderAccount(main) {
       callManageEditors({ action: 'set-backup-email', backup_email: backupInput.value.trim() })
         .then(function () {
           state.profile.backup_email = backupInput.value.trim() || null;
-          showMessage(state.profile.backup_email
-            ? 'Backup email saved. You can sign in with it now.'
-            : 'Backup email removed.', 'ok');
-        }).catch(function (e) { showMessage('Could not save backup email: ' + errText(e), 'error'); });
+          acctMsg(state.profile.backup_email
+            ? '✓ Backup email saved. You can sign in with it now.'
+            : '✓ Backup email removed.', true);
+        }).catch(function (e) { acctMsg('Could not save backup email: ' + errText(e), false); });
     } }, ['Save backup email'])]));
   card.appendChild(el('h3', { text: 'Color scheme' }));
   var themeRow = el('div', { class: 'toolbar theme-row' });

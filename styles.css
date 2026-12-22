@@ -336,3 +336,5 @@ button.outages-side{border:0;cursor:pointer;font:inherit}
   .rotations-side{top:calc(30% + 170px)}
 }
 @media (display-mode: standalone){.install-btn{display:none!important}}
+.acct-status{font-weight:700;min-height:1.2em}
+.ok-text{color:#1d7a4f}
