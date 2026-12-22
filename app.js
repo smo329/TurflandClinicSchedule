@@ -756,16 +756,29 @@ function drawWeek(main, d) {
   qr.appendChild(el('img', { src: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAZoAAAGaAQAAAAAefbjOAAAC4ElEQVR4nO2cS46bQBCGvwpIs2xukKO0bzbKzeAoPkAkWFpq9GfR3cDY2UxmhB0oFpZ5fFK3VKr66wEmPn0MPz7PgEMOOeSQQw45dEzIytECzGaXqcUuk5lZNxtM9YHLU5bn0I4QkiSiJGlsJI0gKeUb0tiIODbaPNe/+J4c+g5oKg7ArGtUfASzmf1MqAeqB3nO8hzaDWofL80mSK2G7jdiMh4S1Bffk0Nfgf5iEQBThxHACOnxkRffk0PfAQVJPUCUBDSSrm9ST5NdhKT0vOU5tDc0mJlZB5AlBOXn/booCjN71vIc2jtqbJVCSIgJINyMocPEnZR48T059BWoZp8jAI3Uh7T8U05GN3fl2efRoVp2qMWGfK0P1UqiErlG0QNejzg+VCyiB2pxqmpMaAShCE3ievfF9+TQV6ClZpmyZ8i20YdErlT2QC5cZrNwizg6tPURfb7SVFmxmkVI9dQt4ujQUn5qElHAcKk1S6aWnHDEa0s53Xl5Du0ObaJGVQppk1zU0OE64jTQ1iIIqWqGkGqRMpROl3rPPk8BFYsoKcWqIousyPWIRUK4jjg+tBmDqCWpEitWebn6CLeI40ObCtXGHyzxo3S6lqzDo8bhoa2PyKJSyulmCSdAURm4sjwbNNib9CsPVr6JoZstB5Ghq47imctzaBdocQXFR2yqUeuRA8boOuIM0Md6RJGXLH1OluZGST3cIk4FhZsRx9mII9iF2dSHmxXJ+fTlObQHtFaxVaYraWQAGrpRxJF8ShRY7PddnkNPgkqTK0hE3QxCwt7HubzBkwcnvK9xCmibZObJqfVWWMZmRu9rnAa6f6erDk0tqQd8mM92izg6tJ2zjB+aXKWovXoQn484KZRfAm4hXs3sMpmVPpjriHNCUcuLnl0jhg5gMltn7v6/PTn0meNOR6zzEfej2a4jzgHd5xr1p4zfrv1QrV8QcIs4MmT+ZTKHHHLIIYcccugfoT/5SbkADs3lSgAAAABJRU5ErkJggg==', alt: 'QR code for outages and coverage' }));
   lt.appendChild(qr);
   main.appendChild(lt);
-  main.appendChild(el('a', { class: 'outages-side', href: outagesUrl(), target: '_blank', rel: 'noopener' }, ['Outages / coverage ↗']));
   var gridWrap = el('div', { class: 'day-grid-wrap' });
   gridWrap.appendChild(grid);
   main.appendChild(gridWrap);
 
-  // ---- panels ----
-  var panels = el('div', { class: 'panels' });
-  panels.appendChild(absencesPanel(d));
-  panels.appendChild(rotationsPanel(d));
-  main.appendChild(panels);
+  // ---- slide-out drawers: Absences & Coverage, Rotations ----
+  var drawer = el('aside', { class: 'side-drawer', 'aria-label': 'Side panel' });
+  var drawerBody = el('div', { class: 'side-drawer-body' });
+  var closeBtn = el('button', { type: 'button', class: 'secondary side-drawer-close',
+    text: 'Close ✕', onclick: function () { drawer.classList.remove('open'); } });
+  drawer.appendChild(closeBtn);
+  drawer.appendChild(drawerBody);
+  main.appendChild(drawer);
+  function openDrawer(panelEl) {
+    clear(drawerBody);
+    drawerBody.appendChild(panelEl);
+    drawer.classList.add('open');
+  }
+  main.appendChild(el('button', { type: 'button', class: 'outages-side',
+    text: 'Outages / coverage',
+    onclick: function () { openDrawer(absencesPanel(d)); } }));
+  main.appendChild(el('button', { type: 'button', class: 'outages-side rotations-side',
+    text: 'Rotations',
+    onclick: function () { openDrawer(rotationsPanel(d)); } }));
 }
 function derivedAbsences(d) {
   // person_id -> {person, entries:[{date,half}], statuses:[]}
