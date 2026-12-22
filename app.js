@@ -1898,9 +1898,16 @@ function drawRotationsEditor(main, blocks) {
 // ---------- Change log (editors + admin) ----------
 function renderChangeLog(main) {
   loadingInto(main, 'Loading change log…');
-  sb.from('change_log').select('*').order('created_at', { ascending: false }).limit(200)
-    .then(function (r) {
+  Promise.all([
+    sb.from('change_log').select('*').order('created_at', { ascending: false }).limit(200),
+    sb.from('profiles').select('id,username,display_name').limit(200)
+  ]).then(function (res) {
+      var r = res[0];
       if (r.error) throw r.error;
+      var actorNames = {};
+      (res[1].data || []).forEach(function (p) {
+        actorNames[p.id] = p.display_name || p.username;
+      });
       clear(main);
       main.appendChild(el('h2', { text: 'Change Log (latest 200)' }));
       var rows = r.data || [];
@@ -1912,7 +1919,7 @@ function renderChangeLog(main) {
       rows.forEach(function (row) {
         table.appendChild(el('tr', null, [
           el('td', { text: row.created_at ? new Date(row.created_at).toLocaleString() : '' }),
-          el('td', { text: row.actor || '' }),
+          el('td', { text: actorNames[row.actor] || row.actor || '' }),
           el('td', { text: row.table_name || '' }),
           el('td', { text: row.record_key || '' }),
           el('td', { text: row.old_value == null ? '' : String(row.old_value) }),
@@ -2126,6 +2133,19 @@ function renderAccount(main) {
   card.appendChild(el('h2', { text: 'Account' }));
   card.appendChild(el('p', { text: 'Signed in as ' + (state.profile.display_name || state.profile.username) +
     ' (' + state.profile.username + ', ' + state.profile.role + ').' }));
+  card.appendChild(el('h3', { text: 'Display name' }));
+  var nameInput = el('input', { type: 'text', value: state.profile.display_name || '',
+    placeholder: 'Your name', 'aria-label': 'Display name' });
+  card.appendChild(el('div', { class: 'toolbar' }, [nameInput,
+    el('button', { type: 'button', onclick: function () {
+      sb.from('profiles').update({ display_name: nameInput.value.trim() || null })
+        .eq('id', state.profile.id).then(function (r) {
+          if (r.error) throw r.error;
+          state.profile.display_name = nameInput.value.trim() || null;
+          renderAuth();
+          showMessage('Display name saved.', 'ok');
+        }).catch(function (e) { showMessage('Save failed: ' + errText(e), 'error'); });
+    } }, ['Save name'])]));
   card.appendChild(el('h3', { text: 'Change password' }));
   var pw1 = el('input', { type: 'password', placeholder: 'New password', 'aria-label': 'New password', autocomplete: 'new-password' });
   var pw2 = el('input', { type: 'password', placeholder: 'Confirm new password', 'aria-label': 'Confirm new password', autocomplete: 'new-password' });
