@@ -1217,18 +1217,18 @@ function drawEditWeek(main, d) {
   covIds.forEach(function (pid) {
     var cov = covByPerson[pid] || {};
     var derivedText = derived[pid] ? collapseAbsenceDates(derived[pid].entries, d.weekStart) : '';
-    var datesInput = el('input', { type: 'text', value: cov.dates_text || '', placeholder: derivedText || 'Dates text (optional override)', 'aria-label': 'Dates text for ' + personName(pid) });
     var noteInput = el('input', { type: 'text', value: cov.note_override || '', placeholder: 'Note override (e.g. OUT - CME)', 'aria-label': 'Note override for ' + personName(pid) });
     var coverageInput = coverageSelect(cov.coverage_text || '', 'Coverage for ' + personName(pid));
     covCard.appendChild(el('div', { class: 'field-row' }, [
-      el('div', { class: 'field' }, [el('label', { text: personName(pid) + (derivedText ? ' — ' + derivedText : '') }), datesInput]),
+      el('div', { class: 'field' }, [el('label', { text: personName(pid) }),
+        el('p', { class: 'muted', text: derivedText || cov.dates_text || '—' })]),
       el('div', { class: 'field' }, [el('label', { text: 'Note' }), noteInput]),
       el('div', { class: 'field' }, [el('label', { text: 'Coverage' }), coverageInput]),
       el('div', { class: 'field' }, [el('label', { text: ' ' }),
         el('button', { type: 'button', onclick: function () {
           sb.from('coverage_notes').upsert({
             person_id: pid, week_start: d.weekStart,
-            dates_text: datesInput.value || null,
+            dates_text: cov.dates_text || null,
             note_override: noteInput.value || null,
             coverage_text: coverageInput.value || null
           }, { onConflict: 'person_id,week_start' }).then(function (r) {
