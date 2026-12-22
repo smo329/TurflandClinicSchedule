@@ -124,9 +124,9 @@ summary{cursor:pointer;font-weight:700}
   body.print-landscape .panels{display:none!important}
   body.print-landscape .print-landscape-sheet{display:block}
   .pl-weekof{text-align:center;font-weight:700;font-size:16pt;margin-bottom:4px}
-  .pl-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:10.5pt}
-  .pl-table th{border:2px solid #000;background:#eee;font-size:15pt;padding:3px;text-align:center}
-  .pl-day{border:2px solid #000;vertical-align:top;padding:0;height:1px}
+  .pl-table{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:10.5pt}
+  .pl-table th{border:3px solid #000;background:#eee;font-size:15pt;padding:3px;text-align:center}
+  .pl-day{border:3px solid #000;vertical-align:top;padding:0;height:1px}
   .pl-day-inner{display:grid;grid-template-rows:1fr 1fr auto;height:100%}
   .pl-half{display:flex;flex-direction:column}
   .pl-total{font-weight:700;padding:2px 4px}
