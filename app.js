@@ -2937,6 +2937,32 @@ function renderInpatient(main) {
       return sel;
     }
     function applyCoverage(dates, personId) {
+      var weekdayCheck = dates.filter(function (date) {
+        var dow = parseISO(date).getDay(); return dow >= 1 && dow <= 5;
+      });
+      var check = (personId && weekdayCheck.length)
+        ? fetchAssignments(weekdayCheck[0], weekdayCheck[weekdayCheck.length - 1], personId)
+        : Promise.resolve([]);
+      return check.then(function (rows) {
+        var conflicts = rows.filter(function (a) {
+          return weekdayCheck.indexOf(a.date) !== -1 &&
+            (!inpatientStatus || a.status_id !== inpatientStatus.id);
+        });
+        if (conflicts.length) {
+          var lines = conflicts.map(function (a) {
+            var st = state.statusById[a.status_id];
+            return '• ' + fmtShort(a.date) + ' ' + a.half + ': ' + (st ? st.name : 'scheduled');
+          });
+          if (!window.confirm(personName(personId) + ' already has ' + conflicts.length +
+              ' clinic/leave half-day(s) scheduled:\n\n' + lines.join('\n') +
+              '\n\nOverwrite with Inpatient?')) {
+            throw new Error('__cancelled__');
+          }
+        }
+        return applyCoverageNow(dates, personId);
+      });
+    }
+    function applyCoverageNow(dates, personId) {
       var covJobs = dates.map(function (date) {
         return { date: date, person_id: personId || null,
           updated_by: state.user ? state.user.id : null,
@@ -2989,7 +3015,8 @@ function renderInpatient(main) {
             renderInpatient(main);
           }).catch(function (e) {
             sel.disabled = false;
-            showMessage('Save failed: ' + errText(e), 'error');
+            if (errText(e) !== '__cancelled__') showMessage('Save failed: ' + errText(e), 'error');
+            renderInpatient(main);
           });
         });
         var details = el('details');
