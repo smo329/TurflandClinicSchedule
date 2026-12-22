@@ -117,6 +117,18 @@ function isAbsenceStatus(status) {
   // and must not create or extend an absence row (Skyler, Dec 22, 2026).
   return hasComponent(status, ['Out']);
 }
+var ABSENCE_NOTES = ['Holidays', 'Out- CME', 'Out- Vacation Leave', 'Out- Funeral Leave', 'Out- Bonus Day'];
+function absenceNoteSelect(current, label) {
+  var sel = el('select', { 'aria-label': label });
+  sel.appendChild(el('option', { value: '', text: '— Select note —' }));
+  var opts = ABSENCE_NOTES.slice();
+  var cur = (current || '').trim();
+  if (/^holidays?$/i.test(cur)) cur = 'Holidays';
+  if (cur && opts.indexOf(cur) === -1) opts.push(cur); // keep legacy note selectable
+  opts.forEach(function (o) { sel.appendChild(el('option', { value: o, text: o })); });
+  sel.value = cur;
+  return sel;
+}
 function absenceReason(statusesForPerson) {
   var hasFao = statusesForPerson.some(function (s) { return hasComponent(s, ['FAO']); });
   return hasFao ? 'FAO' : 'OUT';
@@ -705,7 +717,7 @@ function absencesPanel(d) {
       person_id: pid,
       name: info.person ? info.person.display_name : '(unknown)',
       dates: collapseAbsenceDates(info.entries, d.weekStart) || cov.dates_text,
-      note: cov.note_override || absenceReason(info.statuses),
+      note: (/^holidays?$/i.test((cov.note_override || '').trim()) ? 'Holidays' : cov.note_override) || absenceReason(info.statuses),
       note_override: cov.note_override || '',
       coverage: cov.coverage_text || '',
       sort: info.person
@@ -733,14 +745,13 @@ function absencesPanel(d) {
   table.appendChild(thead);
   rows.forEach(function (r) {
     if (isEditor() && r.person_id) {
-      var noteInput = el('input', { type: 'text', value: r.note_override,
-        placeholder: r.note || 'e.g. OUT - VL', 'aria-label': 'Absence note for ' + r.name });
+      var noteInput = absenceNoteSelect(r.note_override, 'Absence note for ' + r.name);
       var covSel = coverageSelect(r.coverage, 'Coverage for ' + r.name);
       var saveBtn = el('button', { type: 'button', text: 'Save', onclick: function () {
         saveBtn.disabled = true;
         sb.from('coverage_notes').upsert({
           person_id: r.person_id, week_start: d.weekStart,
-          note_override: noteInput.value.trim() || null,
+          note_override: noteInput.value || null,
           coverage_text: covSel.value || null
         }, { onConflict: 'person_id,week_start' }).then(function (res) {
           saveBtn.disabled = false;
@@ -1514,7 +1525,7 @@ function drawEditWeek(main, d) {
   covIds.forEach(function (pid) {
     var cov = covByPerson[pid] || {};
     var derivedText = derived[pid] ? collapseAbsenceDates(derived[pid].entries, d.weekStart) : '';
-    var noteInput = el('input', { type: 'text', value: cov.note_override || '', placeholder: 'Note override (e.g. OUT - CME)', 'aria-label': 'Note override for ' + personName(pid) });
+    var noteInput = absenceNoteSelect(cov.note_override || '', 'Absence note for ' + personName(pid));
     var coverageInput = coverageSelect(cov.coverage_text || '', 'Coverage for ' + personName(pid));
     covCard.appendChild(el('div', { class: 'field-row' }, [
       el('div', { class: 'field' }, [el('label', { text: personName(pid) }),
