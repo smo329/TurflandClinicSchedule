@@ -1020,6 +1020,7 @@ function renderProvider(main) {
   }
   var results = el('div', { 'aria-live': 'polite' });
   var currentRows = [];
+  var dayOutRef = null, totalsOutRef = null;
 
   function drawResults() {
     clear(results);
@@ -1064,6 +1065,8 @@ function renderProvider(main) {
     results.appendChild(grid);
   }
   function loadPerson() {
+    if (dayOutRef) dayOutRef.textContent = '';
+    if (totalsOutRef) clear(totalsOutRef);
     if (!sel.value) { currentRows = []; drawResults(); return; }
     clear(results); results.appendChild(el('p', { class: 'loading', text: 'Loading…' }));
     sb.from('assignments').select('*').eq('person_id', sel.value).order('date').limit(3000)
@@ -1097,10 +1100,10 @@ function renderProvider(main) {
   var tools = el('section', { class: 'card' });
   tools.appendChild(el('h2', { text: 'Single-Day Lookup & Half-Day Totals' }));
   var dayInput = el('input', { type: 'date', value: todayISO(), 'aria-label': 'Lookup date' });
-  var dayOut = el('p', { 'aria-live': 'polite' });
+  var dayOut = el('p', { 'aria-live': 'polite' }); dayOutRef = dayOut;
   var fromInput = el('input', { type: 'date', value: addDaysISO(todayISO(), -90), 'aria-label': 'Totals from date' });
   var toInput = el('input', { type: 'date', value: addDaysISO(todayISO(), 90), 'aria-label': 'Totals to date' });
-  var totalsOut = el('div', { 'aria-live': 'polite' });
+  var totalsOut = el('div', { 'aria-live': 'polite' }); totalsOutRef = totalsOut;
   function needPerson() {
     if (!sel.value) { showMessage('Choose a person first.', 'warning'); return false; }
     return true;
