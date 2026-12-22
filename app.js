@@ -473,6 +473,21 @@ function derivedAbsences(d) {
   });
   return byPerson;
 }
+function coverageSelect(currentText, ariaLabel) {
+  var sel = el('select', { 'aria-label': ariaLabel });
+  sel.appendChild(el('option', { value: '', text: '— none —' }));
+  var names = {};
+  state.people.filter(function (p) { return p.active !== false; }).forEach(function (p) {
+    names[p.display_name] = true;
+    sel.appendChild(el('option', { value: p.display_name, text: p.display_name,
+      selected: p.display_name === currentText }));
+  });
+  if (currentText && !names[currentText]) {
+    sel.appendChild(el('option', { value: currentText, text: currentText, selected: true }));
+  }
+  sel.value = currentText || '';
+  return sel;
+}
 function absencesPanel(d) {
   var card = el('section', { class: 'card' });
   card.appendChild(el('h2', { text: 'Absences & Coverage' }));
@@ -484,9 +499,11 @@ function absencesPanel(d) {
     var info = derived[pid];
     var cov = covByPerson[pid] || {};
     rows.push({
+      person_id: pid,
       name: info.person ? info.person.display_name : '(unknown)',
       dates: cov.dates_text || collapseAbsenceDates(info.entries, d.weekStart),
       note: cov.note_override || absenceReason(info.statuses),
+      note_override: cov.note_override || '',
       coverage: cov.coverage_text || '',
       sort: info.person
     });
@@ -497,7 +514,9 @@ function absencesPanel(d) {
     var cov = covByPerson[pid];
     if (!cov.coverage_text && !cov.note_override && !cov.dates_text) return;
     rows.push({
+      person_id: pid,
       name: personName(pid), dates: cov.dates_text || '', note: cov.note_override || '',
+      note_override: cov.note_override || '',
       coverage: cov.coverage_text || '', sort: state.peopleById[pid]
     });
   });
@@ -510,7 +529,29 @@ function absencesPanel(d) {
   var thead = el('tr', null, ['Name', 'Dates', 'Note', 'Coverage'].map(function (h) { return el('th', { text: h, scope: 'col' }); }));
   table.appendChild(thead);
   rows.forEach(function (r) {
-    table.appendChild(el('tr', null, [r.name, r.dates, r.note, r.coverage].map(function (v) { return el('td', { text: v || '' }); })));
+    if (isEditor() && r.person_id) {
+      var noteInput = el('input', { type: 'text', value: r.note_override,
+        placeholder: r.note || 'e.g. OUT - VL', 'aria-label': 'Absence note for ' + r.name });
+      var covSel = coverageSelect(r.coverage, 'Coverage for ' + r.name);
+      var saveBtn = el('button', { type: 'button', text: 'Save', onclick: function () {
+        saveBtn.disabled = true;
+        sb.from('coverage_notes').upsert({
+          person_id: r.person_id, week_start: d.weekStart,
+          note_override: noteInput.value.trim() || null,
+          coverage_text: covSel.value || null
+        }, { onConflict: 'person_id,week_start' }).then(function (res) {
+          saveBtn.disabled = false;
+          if (res.error) throw res.error;
+          showMessage('Absence note saved for ' + r.name + '.', 'ok');
+        }).catch(function (e) { saveBtn.disabled = false; showMessage('Save failed: ' + errText(e), 'error'); });
+      } });
+      table.appendChild(el('tr', null, [
+        el('td', { text: r.name }), el('td', { text: r.dates }),
+        el('td', null, [noteInput]), el('td', null, [covSel, ' ', saveBtn])
+      ]));
+    } else {
+      table.appendChild(el('tr', null, [r.name, r.dates, r.note, r.coverage].map(function (v) { return el('td', { text: v || '' }); })));
+    }
   });
   card.appendChild(el('div', { class: 'table-wrap' }, [table]));
   return card;
@@ -1163,7 +1204,7 @@ function drawEditWeek(main, d) {
     var derivedText = derived[pid] ? collapseAbsenceDates(derived[pid].entries, d.weekStart) : '';
     var datesInput = el('input', { type: 'text', value: cov.dates_text || '', placeholder: derivedText || 'Dates text (optional override)', 'aria-label': 'Dates text for ' + personName(pid) });
     var noteInput = el('input', { type: 'text', value: cov.note_override || '', placeholder: 'Note override (e.g. OUT - CME)', 'aria-label': 'Note override for ' + personName(pid) });
-    var coverageInput = el('input', { type: 'text', value: cov.coverage_text || '', placeholder: 'Coverage (verbatim)', 'aria-label': 'Coverage for ' + personName(pid) });
+    var coverageInput = coverageSelect(cov.coverage_text || '', 'Coverage for ' + personName(pid));
     covCard.appendChild(el('div', { class: 'field-row' }, [
       el('div', { class: 'field' }, [el('label', { text: personName(pid) + (derivedText ? ' — ' + derivedText : '') }), datesInput]),
       el('div', { class: 'field' }, [el('label', { text: 'Note' }), noteInput]),
