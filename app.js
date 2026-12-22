@@ -576,9 +576,13 @@ function absencesPanel(d) {
           showMessage('Absence note saved for ' + r.name + '.', 'ok');
         }).catch(function (e) { saveBtn.disabled = false; showMessage('Save failed: ' + errText(e), 'error'); });
       } });
+      var printNote = el('span', { class: 'print-only', text: r.note || '' });
+      var printCov = el('span', { class: 'print-only' });
+      (r.coverage || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean)
+        .forEach(function (name) { printCov.appendChild(el('div', { text: name })); });
       table.appendChild(el('tr', null, [
         el('td', { text: r.name }), el('td', { text: r.dates }),
-        el('td', null, [noteInput]), el('td', null, [covSel, ' ', saveBtn])
+        el('td', null, [noteInput, printNote]), el('td', null, [covSel, ' ', saveBtn, printCov])
       ]));
     } else {
       var covCell = el('td');

@@ -99,8 +99,11 @@ summary{cursor:pointer;font-weight:700}
   .header-inner{max-width:none;padding:0 0 8px}
   .app-main{max-width:none;padding:0}
   .day-grid-wrap{overflow:visible}
-  .day-grid{grid-template-columns:repeat(5,1fr);grid-template-rows:none;min-width:0;gap:8px}
-  .day-card{display:block;box-shadow:none;break-inside:auto}
+  .day-grid{grid-template-columns:repeat(5,1fr);grid-template-rows:auto 1fr 1fr;min-width:0;gap:8px}
+  .day-card{box-shadow:none;break-inside:auto}
+  .print-only{display:block}
+  .panels input,.panels select,.panels button,.coverage-picker,.chip-x{display:none!important}
+  .block-cell{border:none!important}
   .card{box-shadow:none;break-inside:avoid}
   .day-card{padding:8px}
   .panels{grid-template-columns:1fr 1fr;break-before:page}
@@ -127,3 +130,4 @@ summary{cursor:pointer;font-weight:700}
 .coverage-chips{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:4px}
 .coverage-chip{background:#e3edf7;border:1px solid var(--border);border-radius:999px;padding:1px 8px;font-size:.85rem}
 .chip-x{border:none;background:none;cursor:pointer;font-size:1rem;line-height:1;padding:0 0 0 2px;color:#555}
+.print-only{display:none}
