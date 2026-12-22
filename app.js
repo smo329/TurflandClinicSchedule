@@ -799,18 +799,20 @@ function absencesPanel(d) {
     rows.push({ name: m.display_name, dates: m.dates_text || '', note: m.note || '', coverage: m.coverage_text || '' });
   });
   if (!rows.length) { card.appendChild(el('p', { class: 'muted', text: 'No absences recorded this week.' })); return card; }
-  var table = el('table', { 'aria-label': 'Absences and coverage' });
+  var table = el('table', { 'aria-label': 'Absences and coverage', class: 'absences-table' });
   var thead = el('tr', null, ['Name', 'Dates', 'Note', 'Coverage'].map(function (h) { return el('th', { text: h, scope: 'col' }); }));
   table.appendChild(thead);
   rows.forEach(function (r) {
     if (isEditor() && r.person_id) {
       var noteInput = absenceNoteSelect(r.note_override, 'Absence note for ' + r.name);
+      var noteFree = el('input', { type: 'text', placeholder: 'Or custom note…',
+        'aria-label': 'Custom absence note for ' + r.name });
       var covSel = coverageSelect(r.coverage, 'Coverage for ' + r.name);
       var saveBtn = el('button', { type: 'button', text: 'Save', onclick: function () {
         saveBtn.disabled = true;
         sb.from('coverage_notes').upsert({
           person_id: r.person_id, week_start: d.weekStart,
-          note_override: noteInput.value || null,
+          note_override: noteFree.value.trim() || noteInput.value || null,
           coverage_text: covSel.value || null
         }, { onConflict: 'person_id,week_start' }).then(function (res) {
           saveBtn.disabled = false;
@@ -824,7 +826,7 @@ function absencesPanel(d) {
         .forEach(function (name) { printCov.appendChild(el('div', { text: name })); });
       table.appendChild(el('tr', null, [
         el('td', { text: r.name }), el('td', { text: r.dates }),
-        el('td', null, [noteInput, printNote]), el('td', null, [covSel, ' ', saveBtn, printCov])
+        el('td', null, [noteInput, noteFree, printNote]), el('td', null, [covSel, saveBtn, printCov])
       ]));
     } else {
       var covCell = el('td');
@@ -1752,7 +1754,7 @@ function drawEditWeek(main, d) {
           sb.from('coverage_notes').upsert({
             person_id: pid, week_start: d.weekStart,
             dates_text: cov.dates_text || null,
-            note_override: noteInput.value || null,
+            note_override: noteFree.value.trim() || noteInput.value || null,
             coverage_text: coverageInput.value || null
           }, { onConflict: 'person_id,week_start' }).then(function (r) {
             if (r.error) throw r.error;

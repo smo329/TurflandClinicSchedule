@@ -282,3 +282,17 @@ th{background:color-mix(in srgb,var(--accent) 10%,var(--card))}
   border:none;border-radius:8px;padding:9px 12px;cursor:pointer;font-size:.95rem}
 .nav-menu-item:hover{background:color-mix(in srgb,var(--accent) 12%,var(--card))}
 .nav-menu-item.active{background:var(--accent);color:#fff;font-weight:700}
+.absences-table{table-layout:fixed;width:100%}
+.absences-table th:nth-child(1),.absences-table td:nth-child(1){width:22%}
+.absences-table th:nth-child(2),.absences-table td:nth-child(2){width:18%}
+.absences-table th:nth-child(3),.absences-table td:nth-child(3){width:32%}
+.absences-table th:nth-child(4),.absences-table td:nth-child(4){width:28%}
+.absences-table select,.absences-table input{width:100%;max-width:100%;margin-bottom:5px}
+.absences-table .coverage-picker select{width:100%}
+.absences-table td{overflow-wrap:anywhere}
+@media (max-width:700px){
+  .absences-table th:nth-child(1),.absences-table td:nth-child(1){width:26%}
+  .absences-table th:nth-child(2),.absences-table td:nth-child(2){width:20%}
+  .absences-table th:nth-child(3),.absences-table td:nth-child(3){width:27%}
+  .absences-table th:nth-child(4),.absences-table td:nth-child(4){width:27%}
+}
