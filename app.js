@@ -1186,23 +1186,6 @@ function drawEditWeek(main, d) {
   main.appendChild(gridWrap);
   drawGrid();
 
-  // Week notes editing
-  var notesCard = el('section', { class: 'card' });
-  notesCard.appendChild(el('h3', { text: 'Week Notes' }));
-  var clinicNotes = el('textarea', { 'aria-label': 'Clinic notes', value: d.weekNotes ? d.weekNotes.clinic_notes || '' : '' });
-  var residentsNotes = el('textarea', { 'aria-label': 'Residents notes', value: d.weekNotes ? d.weekNotes.residents_notes || '' : '' });
-  notesCard.appendChild(el('div', { class: 'field' }, [el('label', { text: 'Clinic notes' }), clinicNotes]));
-  notesCard.appendChild(el('div', { class: 'field' }, [el('label', { text: 'Residents notes' }), residentsNotes]));
-  notesCard.appendChild(el('button', { type: 'button', onclick: function () {
-    var payload = { week_start: d.weekStart, clinic_notes: clinicNotes.value || null, residents_notes: residentsNotes.value || null };
-    if (d.weekNotes) { payload.half_day_notes = d.weekNotes.half_day_notes; payload.stray_notes = d.weekNotes.stray_notes; }
-    sb.from('week_notes').upsert(payload, { onConflict: 'week_start' }).then(function (r) {
-      if (r.error) throw r.error;
-      showMessage('Week notes saved.', 'ok');
-    }).catch(function (e) { showMessage('Save failed: ' + errText(e), 'error'); });
-  } }, ['Save week notes']));
-  main.appendChild(notesCard);
-
   // Coverage note editing per absent person (+ anyone with a coverage row)
   var covCard = el('section', { class: 'card' });
   covCard.appendChild(el('h3', { text: 'Absence Coverage Notes' }));
