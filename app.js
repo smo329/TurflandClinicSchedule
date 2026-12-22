@@ -2924,7 +2924,7 @@ function renderInpatient(main) {
     var byDate = {};
     (r.data || []).forEach(function (c) { byDate[c.date] = c.person_id; });
     var faculty = state.people.filter(function (p) {
-      return (p.type === 'Faculty' || p.type === 'APP') && p.active !== false;
+      return p.type === 'Faculty' && p.active !== false;
     }).sort(sortPeople);
     var inpatientStatus = state.statuses.filter(function (x) { return x.name === 'Inpatient'; })[0];
     function personSelect(value, label) {
