@@ -530,6 +530,71 @@ function drawWeek(main, d) {
   }
   pt.appendChild(inRow);
   main.appendChild(pt);
+
+  // Landscape print sheet: 11x17 table in the sheet's horizontal style + QR
+  var lt = el('div', { class: 'print-landscape-sheet', 'aria-hidden': 'true' });
+  lt.appendChild(el('div', { class: 'pl-weekof', text: 'Week of ' + fmtDate(d.weekStart) }));
+  var ltable = el('table', { class: 'pl-table' });
+  var lhead = el('tr');
+  for (var li = 0; li < 5; li++) {
+    lhead.appendChild(el('th', { text: DAY_NAMES[li] + ', ' + fmtShort(addDaysISO(d.weekStart, li)) }));
+  }
+  ltable.appendChild(lhead);
+  var lrow = el('tr');
+  for (var di4 = 0; di4 < 5; di4++) {
+    var td = el('td', { class: 'pl-day' });
+    ['AM', 'PM'].forEach(function (half) {
+      var h = halves[di4 + '|' + half];
+      td.appendChild(el('div', { class: 'pl-total', text: half + ' Clinic Total: ' + h.total }));
+      var teamHead = el('div', { class: 'pl-teams' });
+      TEAMS.forEach(function (team) {
+        teamHead.appendChild(el('span', { class: 'pl-team-head team-bg-' + team, text: team }));
+      });
+      td.appendChild(teamHead);
+      var teamNames = el('div', { class: 'pl-teams' });
+      TEAMS.forEach(function (team) {
+        teamNames.appendChild(el('span', { class: 'pl-team-names', text: namesText(h.teamLists[team]) }));
+      });
+      td.appendChild(teamNames);
+      td.appendChild(el('div', { class: 'pl-label', text: half + ' Preceptors' }));
+      td.appendChild(el('div', { class: 'pl-names', text: namesText(h.preceptors) }));
+      var swPh = el('div', { class: 'pl-two' });
+      swPh.appendChild(el('span', null, [
+        el('span', { class: 'pl-label', text: half + ' Social Work' }),
+        el('span', { class: 'pl-names', text: namesText(h.socialWork) })]));
+      swPh.appendChild(el('span', null, [
+        el('span', { class: 'pl-label', text: half + ' Pharmacy' }),
+        el('span', { class: 'pl-names', text: namesText(h.pharmacy) })]));
+      td.appendChild(swPh);
+      td.appendChild(el('div', { class: 'pl-label', text: half + ' Specialty' }));
+      var spec = h.specialty.slice().sort(function (x, y) { return sortPeople(x.sort, y.sort); });
+      if (!spec.length) td.appendChild(el('div', { class: 'pl-names', text: 'None' }));
+      spec.forEach(function (x) {
+        var row = el('div', { class: 'pl-two' });
+        row.appendChild(el('span', { class: 'pl-names', text: x.name }));
+        row.appendChild(el('span', { class: 'pl-names', text: x.tag || '' }));
+        td.appendChild(row);
+      });
+    });
+    var inNames = {};
+    ['AM', 'PM'].forEach(function (half) {
+      halves[di4 + '|' + half].inpatient.forEach(function (x) { inNames[x.name] = true; });
+    });
+    td.appendChild(el('div', { class: 'pl-inpatient',
+      text: 'Inpatient: ' + (Object.keys(inNames).join(', ') || 'None') }));
+    lrow.appendChild(td);
+  }
+  ltable.appendChild(lrow);
+  lt.appendChild(ltable);
+  var qr = el('div', { class: 'pl-qr' });
+  qr.appendChild(el('div', null, [
+    el('div', { text: "Scan the QR for this week's Outages and Coverage" }),
+    el('div', { text: 'Or' }),
+    el('div', { text: outagesUrl() })
+  ]));
+  qr.appendChild(el('img', { src: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAXIAAAFyAQAAAADAX2ykAAACd0lEQVR4nO2bQYrjMBBFX40NvVQgB8hRlJv1meYG1lFygIF4GZD5s5BkJ909Qzc4JoaqhQP2W3z4lEpVUkz8JNKvH+HgvPPOO++8887/i7caPSTrsTOT2Xm0+jAzs/OGepxfi+/LTxwAxiPAZEAnQMDYZQBsGz3OP4cfa4ba+xVgnJMYKIm9rR7nn8SnUwZChnToPjdPL6/f+YfoP76IAyIZCKZPX19Ov/P/j+ZgEDAC6fCnvDPoZFDK8FZ6nH8Kn8zM7ADEy5uI107EKwBT2T5vq8f5lfiSqx/rbDrdTIyT1cTeTo/z6/JI0pyrnTSEDPEKGkJGmj9IkoZX0+/89/ggSbq1ZThk7P3SU9dsZey8qR7n1+Fr/hIyGqCmbolShFvqev7ukefevJAfrFWui/Tywf3dKz8ZjD11dDXPN+K1E4xv+sg/W4/zq/Dz/mrZWtWp1bI+E6Xy8PzdG9/81f2uuUaQqCcNvn/eKd/qapDKJnoAynbrznh5/d0pf28jtKnV0v+Wh+fvXvnZ35rEtUlqy3WJuQi7v3vj2/nCeMwGfSaW3VU937f4+1AAbaPH+XX5h/U5zLV27n9V5htef3fKP6zPdGqTyhqFKTXZ/d0hfz+/und67n8Xk93fHfLzWT4AXVayLlt5F24G4zEDXWuKX02/89/iY5k6z/frgkS89Cw12c5b6nF+Zb7dnyz36+LFrJiczNpgelM9zq/Df3W/DqWTIB2u9WJ0OnTeH+2T/+Rvsi4TL4bixVAqpXky93fXfBtdaQi39v+FINl7OxjeWI/z6/Dt/kaJ1v/OhpaDh+USh/dHO+PN/9/tvPPOO++885vzfwGvJeIgIxACkQAAAABJRU5ErkJggg==', alt: 'QR code for outages and coverage' }));
+  lt.appendChild(qr);
+  main.appendChild(lt);
   main.appendChild(el('a', { class: 'outages-side', href: outagesUrl(), target: '_blank', rel: 'noopener' }, ['Outages / coverage ↗']));
   var gridWrap = el('div', { class: 'day-grid-wrap' });
   gridWrap.appendChild(grid);

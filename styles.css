@@ -118,6 +118,23 @@ summary{cursor:pointer;font-weight:700}
   body.print-portrait .team-col li,body.print-portrait .plain-list li{font-size:7.5pt}
   body.print-portrait .clinic-total{padding:0 6px}
   body.print-portrait .day-grid-wrap,body.print-portrait .panels{display:none!important}
+  body.print-landscape .day-grid-wrap,body.print-landscape .panels{display:none!important}
+  body.print-landscape .print-landscape-sheet{display:block}
+  .pl-weekof{text-align:center;font-weight:700;font-size:12pt;margin-bottom:4px}
+  .pl-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:8.5pt}
+  .pl-table th{border:2px solid #000;background:#eee;font-size:11pt;padding:3px}
+  .pl-day{border:2px solid #000;vertical-align:top;padding:0}
+  .pl-total{font-weight:700;padding:2px 4px}
+  .pl-teams{display:flex}
+  .pl-team-head{flex:1;text-align:center;font-weight:700;font-size:7.5pt;border-top:1px solid #999;border-bottom:1px solid #999}
+  .pl-team-names{flex:1;white-space:pre-line;padding:2px 3px;min-height:44px}
+  .pl-label{display:block;font-weight:700;padding:3px 4px 0}
+  .pl-names{display:block;white-space:pre-line;padding:0 4px 2px}
+  .pl-two{display:flex}
+  .pl-two>span{flex:1}
+  .pl-inpatient{background:#00e5ee;font-weight:700;text-align:center;padding:4px;margin-top:4px}
+  .pl-qr{display:flex;justify-content:center;align-items:center;gap:14px;margin-top:10px;text-align:center;font-size:10pt}
+  .pl-qr img{width:110px;height:110px}
   body.print-portrait .print-portrait-table{display:table;width:100%;border-collapse:collapse;table-layout:fixed;font-size:8pt}
   .print-portrait-table th,.print-portrait-table td{border:1px solid #333;padding:2px 3px;vertical-align:top}
   .print-portrait-table .pt-day{background:#eee;text-align:center;font-size:9pt}
@@ -141,3 +158,4 @@ summary{cursor:pointer;font-weight:700}
 .chip-x{border:none;background:none;cursor:pointer;font-size:1rem;line-height:1;padding:0 0 0 2px;color:#555}
 .print-only{display:none}
 .print-portrait-table{display:none}
+.print-landscape-sheet{display:none}
