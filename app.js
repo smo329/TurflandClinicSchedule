@@ -1230,15 +1230,15 @@ function drawEditWeek(main, d) {
     var nameI = el('input', { type: 'text', value: m ? m.display_name : '', placeholder: 'Other- Name', 'aria-label': 'Manual absence name' });
     var datesI = el('input', { type: 'text', value: m ? m.dates_text || '' : '', placeholder: 'Dates text', 'aria-label': 'Manual absence dates' });
     var noteI = el('input', { type: 'text', value: m ? m.note || '' : '', placeholder: 'Note', 'aria-label': 'Manual absence note' });
-    var covI = el('input', { type: 'text', value: m ? m.coverage_text || '' : '', placeholder: 'Coverage', 'aria-label': 'Manual absence coverage' });
-    var sortI = el('input', { type: 'number', value: m && m.sort_order != null ? m.sort_order : '', placeholder: 'Sort', 'aria-label': 'Sort order' });
+    var covI = coverageSelect(m ? m.coverage_text || '' : '', 'Manual absence coverage');
     var actions = el('span', null, [
       el('button', { type: 'button', onclick: function () {
         var payload = {
           week_start: d.weekStart, display_name: nameI.value.trim(),
           dates_text: datesI.value || null, note: noteI.value || null,
           coverage_text: covI.value || null,
-          sort_order: sortI.value === '' ? null : +sortI.value
+          sort_order: m ? m.sort_order
+            : d.manualAbsences.reduce(function (mx, x) { return Math.max(mx, x.sort_order || 0); }, 0) + 1
         };
         if (!payload.display_name) { showMessage('Manual absence needs a name.', 'warning'); return; }
         var q = m ? sb.from('absences_manual').update(payload).eq('id', m.id)
@@ -1264,7 +1264,6 @@ function drawEditWeek(main, d) {
       el('div', { class: 'field' }, [el('label', { text: 'Dates' }), datesI]),
       el('div', { class: 'field' }, [el('label', { text: 'Note' }), noteI]),
       el('div', { class: 'field' }, [el('label', { text: 'Coverage' }), covI]),
-      el('div', { class: 'field' }, [el('label', { text: 'Sort' }), sortI]),
       el('div', { class: 'field' }, [el('label', { text: ' ' }), actions])
     ]);
   }
