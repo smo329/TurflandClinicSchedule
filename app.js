@@ -212,10 +212,27 @@ function loadReferenceData() {
     state.cacheLoaded = true;
   });
 }
+// Supabase caps every response at 1,000 rows no matter what limit() asks for,
+// so any query that can pass 1,000 rows must page through with range().
+function fetchAllRows(makeQuery) {
+  var rows = [];
+  function page(offset) {
+    return makeQuery().range(offset, offset + 999).then(function (r) {
+      if (r.error) throw r.error;
+      var batch = r.data || [];
+      rows = rows.concat(batch);
+      return batch.length === 1000 ? page(offset + 1000) : rows;
+    });
+  }
+  return page(0);
+}
 function fetchAssignments(startISO, endISO, personId) {
-  var q = sb.from('assignments').select('*').gte('date', startISO).lte('date', endISO).limit(5000);
-  if (personId) q = q.eq('person_id', personId);
-  return q.then(function (r) { if (r.error) throw r.error; return r.data || []; });
+  return fetchAllRows(function () {
+    var q = sb.from('assignments').select('*').gte('date', startISO).lte('date', endISO)
+      .order('date').order('person_id').order('half');
+    if (personId) q = q.eq('person_id', personId);
+    return q;
+  });
 }
 function assignmentMap(rows) {
   var map = {};
@@ -1185,12 +1202,14 @@ function renderCoverage(main) {
       var personIds = [];
       entries.forEach(function (e) { if (e.person_id && personIds.indexOf(e.person_id) === -1) personIds.push(e.person_id); });
       var derivedPromise = personIds.length
-        ? sb.from('assignments').select('*').in('person_id', personIds).limit(5000)
-        : Promise.resolve({ data: [] });
-      return derivedPromise.then(function (rr) {
-        if (rr.error) throw rr.error;
+        ? fetchAllRows(function () {
+            return sb.from('assignments').select('*').in('person_id', personIds)
+              .order('date').order('person_id').order('half');
+          })
+        : Promise.resolve([]);
+      return derivedPromise.then(function (derivedRows) {
         var absByKey = {};
-        (rr.data || []).forEach(function (a) {
+        (derivedRows || []).forEach(function (a) {
           var st = state.statusById[a.status_id];
           if (!st || !isAbsenceStatus(st)) return;
           var key = a.person_id + '|' + mondayOfISO(a.date);
@@ -2466,12 +2485,10 @@ function renderTemplate(main) {
       var weeks = [];
       for (var w = start; w <= end && weeks.length < 60; w = addDaysISO(w, 7)) weeks.push(w);
       stampBtn.disabled = true; stampMsg.textContent = 'Checking existing schedule…';
-      sb.from('assignments').select('person_id,date,half,status_id')
-        .gte('date', start).lte('date', addDaysISO(end, 4)).limit(20000)
-        .then(function (res) {
-          if (res.error) throw res.error;
+      fetchAssignments(start, addDaysISO(end, 4))
+        .then(function (existingRows) {
           var existing = {};
-          (res.data || []).forEach(function (a) {
+          (existingRows || []).forEach(function (a) {
             existing[a.person_id + '|' + a.date + '|' + a.half] = a.status_id;
           });
           var jobs = [];
