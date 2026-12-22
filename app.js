@@ -898,6 +898,8 @@ var FACULTY_STATUSES = ['Clinic', 'Preceptor', 'Admin', 'Out', 'Inpatient', 'Hol
   'Derm', 'Inter. Med.', 'OBGYN', 'Pediatrics', 'Polk Dalton', 'Same Day Clinic',
   'Sports Med.', 'Transform Health', 'FAO'];
 var APP_STATUSES = ['Clinic', 'Same Day Clinic', 'Admin', 'Out', 'Holiday', 'Shadow/Orient', 'Called In'];
+var SOCIAL_WORK_STATUSES = ['Clinic', 'Admin', 'Out', 'Holiday', 'Called In', 'Shadow/Orient'];
+var PHARMD_STATUSES = ['Clinic', 'Out', 'Called In', 'Holiday'];
 var WITH_RESIDENT_SPECIALTIES = ['Derm', 'Inter. Med.', 'OBGYN', 'Pediatrics',
   'Polk Dalton', 'Sports Med.', 'Transform Health'];
 function statusSelect(currentId, ariaLabel, person) {
@@ -906,7 +908,9 @@ function statusSelect(currentId, ariaLabel, person) {
   var allowed = !person ? null
     : person.type === 'Resident' ? RESIDENT_STATUSES
     : person.type === 'Faculty' ? FACULTY_STATUSES
-    : person.type === 'APP' ? APP_STATUSES : null;
+    : person.type === 'APP' ? APP_STATUSES
+    : person.type === 'Social Work' ? SOCIAL_WORK_STATUSES
+    : person.type === 'PharmD' ? PHARMD_STATUSES : null;
   var list = state.statuses.filter(function (s) {
     if (String(s.id) === String(currentId)) return true; // never hide an existing value
     if (s.active === false) return false;
