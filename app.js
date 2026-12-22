@@ -966,6 +966,62 @@ function renderProvider(main) {
 // ---------- Coverage search ----------
 function renderCoverage(main) {
   clear(main);
+  // Upcoming outages & coverage (QR landing): next 14 days, no search needed
+  var upCard = el('section', { class: 'card' });
+  upCard.appendChild(el('h2', { text: 'Outages & Coverage — Next 14 Days' }));
+  var upOut = el('div', null, [el('p', { class: 'loading', text: 'Loading…' })]);
+  upCard.appendChild(upOut);
+  main.appendChild(upCard);
+  (function () {
+    var today = todayISO(), end = addDaysISO(today, 13);
+    Promise.all([
+      fetchAssignments(today, end),
+      sb.from('coverage_notes').select('*').gte('week_start', mondayOfISO(today))
+        .lte('week_start', mondayOfISO(end)).limit(500),
+      sb.from('absences_manual').select('*').gte('week_start', mondayOfISO(today))
+        .lte('week_start', mondayOfISO(end)).order('sort_order').limit(500)
+    ]).then(function (res) {
+      var covByKey = {};
+      (res[1].data || []).forEach(function (c) { covByKey[c.person_id + '|' + c.week_start] = c; });
+      var byKey = {};
+      (res[0] || []).forEach(function (a) {
+        var st = state.statusById[a.status_id];
+        if (!st || !isAbsenceStatus(st)) return;
+        var key = a.person_id + '|' + mondayOfISO(a.date);
+        (byKey[key] = byKey[key] || []).push({ date: a.date, half: a.half });
+      });
+      var rows = Object.keys(byKey).map(function (key) {
+        var pid = key.split('|')[0], wk = key.split('|')[1];
+        var cov = covByKey[key] || {};
+        return { name: personName(pid), dates: collapseAbsenceDates(byKey[key], wk),
+          note: cov.note_override || 'OUT', coverage: cov.coverage_text || '',
+          sort: state.peopleById[pid], first: byKey[key].map(function (e) { return e.date; }).sort()[0] };
+      });
+      (res[2].data || []).forEach(function (m) {
+        rows.push({ name: m.display_name, dates: m.dates_text || '', note: m.note || '',
+          coverage: m.coverage_text || '', first: m.week_start });
+      });
+      rows.sort(function (a, b) { return String(a.first).localeCompare(String(b.first)); });
+      clear(upOut);
+      if (!rows.length) { upOut.appendChild(el('p', { class: 'muted', text: 'No outages in the next 14 days.' })); return; }
+      var table = el('table', { 'aria-label': 'Upcoming outages and coverage' });
+      table.appendChild(el('tr', null, ['Name', 'Dates', 'Note', 'Coverage'].map(function (h) {
+        return el('th', { text: h, scope: 'col' });
+      })));
+      rows.forEach(function (r) {
+        var covCell = el('td');
+        (r.coverage || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean)
+          .forEach(function (name) { covCell.appendChild(el('div', { text: name })); });
+        table.appendChild(el('tr', null, [
+          el('td', { text: r.name }), el('td', { text: r.dates }),
+          el('td', { text: r.note }), covCell
+        ]));
+      });
+      upOut.appendChild(el('div', { class: 'table-wrap' }, [table]));
+    }).catch(function (e) {
+      clear(upOut); upOut.appendChild(el('p', { class: 'error-text', text: errText(e) }));
+    });
+  })();
   var card = el('section', { class: 'card' });
   card.appendChild(el('h2', { text: 'Coverage Search' }));
   card.appendChild(el('p', { class: 'muted', text: 'Search who covered (coverage text) or who was covered for. Coverage text is shown verbatim.' }));
