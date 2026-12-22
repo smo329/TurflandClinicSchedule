@@ -2216,7 +2216,37 @@ function drawRotationsEditor(main, blocks) {
   // Existing blocks: dates + delete only
   var listCard = el('section', { class: 'card' });
   listCard.appendChild(el('h3', { text: 'Blocks' }));
-  blocks.slice().sort(function (a, b) {
+  function fyOf(iso) {
+    var y = Number(iso.slice(0, 4)), m = Number(iso.slice(5, 7));
+    return m >= 7 ? y + 1 : y;
+  }
+  var years = [];
+  blocks.forEach(function (b) {
+    var fy = fyOf(b.start_date);
+    if (years.indexOf(fy) === -1) years.push(fy);
+  });
+  years.sort();
+  var currentFY = fyOf(todayISO());
+  if (!state.rotBlocksFY || years.indexOf(state.rotBlocksFY) === -1) {
+    state.rotBlocksFY = years.indexOf(currentFY) !== -1 ? currentFY : years[years.length - 1];
+  }
+  if (years.length > 1) {
+    var fySel = el('select', { 'aria-label': 'Fiscal year' });
+    years.forEach(function (fy) {
+      fySel.appendChild(el('option', { value: String(fy),
+        text: 'FY' + String(fy).slice(2) + ' (Jul ' + (fy - 1) + '–Jun ' + fy + ')' +
+          (fy === currentFY ? ' — current' : '') }));
+    });
+    fySel.value = String(state.rotBlocksFY);
+    fySel.addEventListener('change', function () {
+      state.rotBlocksFY = Number(fySel.value);
+      drawRotationsEditor(main, blocks);
+    });
+    listCard.appendChild(el('div', { class: 'toolbar' }, [
+      el('label', { text: 'Fiscal year ' }), fySel]));
+  }
+  blocks.filter(function (b) { return fyOf(b.start_date) === state.rotBlocksFY; })
+  .slice().sort(function (a, b) {
     return a.start_date < b.start_date ? -1 : 1;
   }).forEach(function (b) {
     var startIn = el('input', { type: 'date', value: b.start_date,
