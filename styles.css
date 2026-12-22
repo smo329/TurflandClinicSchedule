@@ -106,7 +106,7 @@ summary{cursor:pointer;font-weight:700}
   .block-cell{border:none!important}
   .card{box-shadow:none;break-inside:avoid}
   .day-card{padding:8px}
-  .panels{grid-template-columns:1fr 1fr;break-before:page}
+  .panels{display:none!important}
   /* 11x17 landscape: week fills one tabloid sheet */
   body.print-landscape .day-grid{font-size:9.5pt}
   body.print-landscape .day-card h3{font-size:14pt}
@@ -118,9 +118,9 @@ summary{cursor:pointer;font-weight:700}
   body.print-portrait .team-col li,body.print-portrait .plain-list li{font-size:7.5pt}
   body.print-portrait .clinic-total{padding:0 6px}
   body.print-portrait .day-grid-wrap{display:none!important}
-  body.print-portrait .panels{break-before:page}
+  body.print-portrait .panels{display:none!important}
   body.print-landscape .day-grid-wrap{display:none!important}
-  body.print-landscape .panels{break-before:page}
+  body.print-landscape .panels{display:none!important}
   body.print-landscape .print-landscape-sheet{display:block}
   .pl-weekof{text-align:center;font-weight:700;font-size:16pt;margin-bottom:4px}
   .pl-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:10.5pt}
@@ -141,7 +141,7 @@ summary{cursor:pointer;font-weight:700}
   .pl-inpatient{background:#00e5ee;font-weight:700;text-align:center;padding:4px;margin-top:auto}
   .pl-qr{display:flex;justify-content:center;align-items:center;gap:18px;margin-top:14px;text-align:center;font-size:13pt}
   .pl-qr img{width:120px;height:120px}
-  body.print-portrait .print-portrait-table{display:table;width:100%;border-collapse:collapse;table-layout:fixed;font-size:7pt;line-height:1.2}
+  body.print-portrait .print-portrait-table{display:table;width:100%;border-collapse:collapse;table-layout:fixed;font-size:6.5pt;line-height:1.15}
   .print-portrait-table th,.print-portrait-table td{border:1px solid #333;padding:1px 2px;vertical-align:top;position:relative}
   .print-portrait-table .pt-day{background:#eee;text-align:center;font-size:9pt}
   .print-portrait-table .pt-band{background:#000;color:#fff;text-align:center}
