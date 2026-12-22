@@ -345,7 +345,6 @@ function drawWeek(main, d) {
   var map = assignmentMap(d.assignments);
   main.appendChild(weekToolbar(d.weekStart, function (w) { state.weekStart = w; renderWeek(main); }, [
     el('span', { class: 'spacer' }),
-    el('a', { class: 'btn secondary', href: outagesUrl(), target: '_blank', rel: 'noopener' }, ['Outages / coverage ↗']),
     el('button', { type: 'button', class: 'secondary', onclick: function () { printWeek('landscape'); } }, ['Print landscape']),
     el('button', { type: 'button', class: 'secondary', onclick: function () { printWeek('portrait'); } }, ['Print portrait'])
   ]));
@@ -431,6 +430,7 @@ function drawWeek(main, d) {
       grid.appendChild(card);
     })(di);
   }
+  main.appendChild(el('a', { class: 'outages-side', href: outagesUrl(), target: '_blank', rel: 'noopener' }, ['Outages / coverage ↗']));
   var gridWrap = el('div', { class: 'day-grid-wrap' });
   gridWrap.appendChild(grid);
   main.appendChild(gridWrap);

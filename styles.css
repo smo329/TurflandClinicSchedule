@@ -69,6 +69,8 @@ th{background:#eef3f7}
 .team-Blue{border-left-color:var(--blue);background:#edf5fc}
 .team-Purple{border-left-color:var(--purple);background:#f4eef9}
 .section-label{font-weight:700;font-size:.88rem;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);margin:9px 0 3px}
+.outages-side{position:fixed;right:0;top:38%;z-index:50;writing-mode:vertical-rl;background:#003a70;color:#fff;text-decoration:none;font-weight:700;padding:14px 8px;border-radius:8px 0 0 8px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.outages-side:hover{background:var(--accent)}
 .panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px}
 .edit-grid-wrap{overflow:auto;max-height:75vh;border:1px solid var(--border);border-radius:8px}
 .edit-grid{min-width:1180px}
@@ -91,7 +93,7 @@ summary{cursor:pointer;font-weight:700}
 }
 @media print{
   body{background:#fff}
-  .site-header .auth-area,.main-nav,.site-footer,.no-print,.banner{display:none!important}
+  .site-header .auth-area,.main-nav,.site-footer,.no-print,.banner,.outages-side{display:none!important}
   .site-header{background:#fff;color:#000}
   .subtitle{color:#444}
   .app-main{max-width:none;padding:0}
