@@ -115,26 +115,42 @@ function absenceReason(statusesForPerson) {
   var hasFao = statusesForPerson.some(function (s) { return hasComponent(s, ['FAO']); });
   return hasFao ? 'FAO' : 'OUT';
 }
-// Collapse [{date,half}] into text like "Mon–Wed All Day, Thu AM" (dates within one week)
+// Collapse [{date,half}] into continuous runs, e.g. "Feb 8 PM–Feb 10 AM",
+// "Feb 11–12 All Day", "Feb 25 AM" (dates within one week)
 function collapseAbsenceDates(entries, weekStart) {
-  var byDate = {};
-  entries.forEach(function (e) { byDate[e.date] = byDate[e.date] || {}; byDate[e.date][e.half] = true; });
-  var dates = Object.keys(byDate).sort();
+  var slots = [];
+  var seen = {};
+  entries.forEach(function (e) {
+    var key = e.date + '|' + e.half;
+    if (!seen[key]) { seen[key] = true; slots.push(e); }
+  });
+  slots.sort(function (a, b) {
+    return a.date === b.date ? (a.half === 'AM' ? -1 : 1) : (a.date < b.date ? -1 : 1);
+  });
+  function nextSlot(e) {
+    return e.half === 'AM' ? { date: e.date, half: 'PM' }
+                           : { date: addDaysISO(e.date, 1), half: 'AM' };
+  }
   var parts = [];
   var i = 0;
-  while (i < dates.length) {
-    var d = dates[i], h = byDate[d];
-    if (h.AM && h.PM) {
-      var j = i;
-      while (j + 1 < dates.length && addDaysISO(dates[j], 1) === dates[j + 1] && byDate[dates[j + 1]].AM && byDate[dates[j + 1]].PM) j++;
-      var label = DAY_NAMES[weekdayIdx(d)];
-      if (j > i) label += '–' + DAY_NAMES[weekdayIdx(dates[j])];
-      parts.push(label + ' All Day');
-      i = j + 1;
-    } else {
-      parts.push(DAY_NAMES[weekdayIdx(d)] + ' ' + (h.AM ? 'AM' : 'PM'));
-      i++;
+  while (i < slots.length) {
+    var j = i;
+    while (j + 1 < slots.length) {
+      var n = nextSlot(slots[j]);
+      if (n.date === slots[j + 1].date && n.half === slots[j + 1].half) j++;
+      else break;
     }
+    var a = slots[i], b = slots[j];
+    if (a.date === b.date && a.half === 'AM' && b.half === 'PM') {
+      parts.push(fmtShort(a.date) + ' All Day');
+    } else if (a.half === 'AM' && b.half === 'PM') {
+      parts.push(fmtShort(a.date) + '–' + fmtShort(b.date).replace(/^[A-Za-z]+ /, '') + ' All Day');
+    } else if (i === j) {
+      parts.push(fmtShort(a.date) + ' ' + a.half);
+    } else {
+      parts.push(fmtShort(a.date) + ' ' + a.half + '–' + fmtShort(b.date) + ' ' + b.half);
+    }
+    i = j + 1;
   }
   void weekStart;
   return parts.join(', ');
@@ -532,7 +548,7 @@ function absencesPanel(d) {
     rows.push({
       person_id: pid,
       name: info.person ? info.person.display_name : '(unknown)',
-      dates: cov.dates_text || collapseAbsenceDates(info.entries, d.weekStart),
+      dates: collapseAbsenceDates(info.entries, d.weekStart) || cov.dates_text,
       note: cov.note_override || absenceReason(info.statuses),
       note_override: cov.note_override || '',
       coverage: cov.coverage_text || '',
