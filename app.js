@@ -549,7 +549,7 @@ function drawWeek(main, d) {
   for (var di4 = 0; di4 < 5; di4++) {
     var td = el('td', { class: 'pl-day' });
     var inner = el('div', { class: 'pl-day-inner' });
-    inner.appendChild(inner);
+    td.appendChild(inner);
     ['AM', 'PM'].forEach(function (half) {
       var h = halves[di4 + '|' + half];
       inner.appendChild(el('div', { class: 'pl-total', text: half + ' Clinic Total: ' + h.total }));
