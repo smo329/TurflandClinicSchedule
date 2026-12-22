@@ -228,8 +228,28 @@ function renderAuth() {
   var area = $('auth-area'); clear(area);
   if (!configReady) { area.appendChild(el('span', { text: 'Setup pending' })); return; }
   if (state.user && state.profile) {
-    area.appendChild(el('span', { text: (state.profile.display_name || state.profile.username) + ' (' + state.profile.role + ')' }));
-    area.appendChild(el('button', { class: 'secondary', type: 'button', onclick: signOut }, ['Sign out']));
+    var wrap = el('span', { class: 'nav-menu-wrap account-wrap' });
+    var menu = el('div', { class: 'nav-menu', role: 'menu' });
+    menu.appendChild(el('button', { type: 'button', role: 'menuitem', class: 'nav-menu-item',
+      onclick: function () { state.view = 'account'; showMessage(''); renderNav(); renderView(); } },
+      ['Account settings']));
+    menu.appendChild(el('button', { type: 'button', role: 'menuitem', class: 'nav-menu-item',
+      onclick: signOut }, ['Sign out']));
+    var toggle = el('button', { type: 'button', class: 'secondary account-toggle',
+      'aria-haspopup': 'true', 'aria-expanded': 'false',
+      onclick: function (ev) {
+        ev.stopPropagation();
+        var open = wrap.classList.toggle('open');
+        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      } },
+      [(state.profile.display_name || state.profile.username) + ' (' + state.profile.role + ') ▾']);
+    wrap.appendChild(toggle);
+    wrap.appendChild(menu);
+    area.appendChild(wrap);
+    document.addEventListener('click', function closeAcct() {
+      wrap.classList.remove('open');
+      document.removeEventListener('click', closeAcct);
+    });
   } else if (state.user && !state.profile) {
     area.appendChild(el('span', { text: 'Signed in — no active editor profile.' }));
     area.appendChild(el('button', { class: 'secondary', type: 'button', onclick: signOut }, ['Sign out']));
@@ -330,11 +350,10 @@ function renderNav() {
   }
   PUBLIC_VIEWS.forEach(function (item) { nav.appendChild(navBtn(item)); });
   if (!isEditor()) return;
-  nav.appendChild(navBtn(['edit', 'Edit Week']));
-  // Everything else editor/admin lives in one dropdown
-  var tools = [['people', 'People'], ['people-editor', 'People Editor'],
+  // Everything editor/admin lives in one dropdown
+  var tools = [['edit', 'Edit Week'], ['people', 'People'], ['people-editor', 'People Editor'],
     ['rotations-editor', 'Rotation Blocks'], ['template', 'Master Template'],
-    ['changelog', 'Change Log'], ['account', 'Account']];
+    ['changelog', 'Change Log']];
   if (isAdmin()) tools.push(['admin', 'Manage Editors']);
   var toolsActive = tools.some(function (t) { return t[0] === state.view; });
   var wrap = el('span', { class: 'nav-menu-wrap' });
