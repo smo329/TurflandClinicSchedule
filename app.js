@@ -2133,372 +2133,125 @@ function renderRotationsEditor(main) {
 function drawRotationsEditor(main, blocks) {
   clear(main);
   main.appendChild(el('h2', { text: 'Rotation Blocks' }));
-  var editingBlock = null;
-  var blockForm = el('section', { class: 'card' });
-  var listCard = el('section', { class: 'card' });
-  main.appendChild(blockForm); main.appendChild(listCard);
-
+  main.appendChild(el('p', { class: 'muted small',
+    text: 'Block dates only — resident rotations are edited on the Resident Blocks tab. Create a full fiscal year of blocks, or add/edit/delete individual blocks.' }));
   function reload() { renderRotationsEditor(main); }
-  function drawBlockForm() {
-    clear(blockForm);
-    var b = editingBlock || {};
-    blockForm.appendChild(el('h3', { text: editingBlock ? 'Edit block' : 'Add block' }));
-    var label = textField('Label', b.label);
-    var header = textField('Header', b.header);
-    var start = textField('Start date', b.start_date, { type: 'date' });
-    var end = textField('End date', b.end_date, { type: 'date' });
-    blockForm.appendChild(el('div', { class: 'field-row' }, [label.wrap, header.wrap, start.wrap, end.wrap]));
-    blockForm.appendChild(el('div', { class: 'toolbar' }, [
-      el('button', { type: 'button', onclick: function () {
-        var payload = {
-          label: label.input.value.trim() || null, header: header.input.value.trim() || null,
-          start_date: start.input.value || null, end_date: end.input.value || null
-        };
-        if (!payload.start_date || !payload.end_date) { showMessage('Block needs start and end dates.', 'warning'); return; }
-        var q = editingBlock ? sb.from('rotation_blocks').update(payload).eq('id', editingBlock.id)
-                             : sb.from('rotation_blocks').insert(payload);
-        q.then(function (r) {
-          if (r.error) throw r.error;
-          showMessage('Block saved.', 'ok'); reload();
-        }).catch(function (e) { showMessage('Save failed: ' + errText(e), 'error'); });
-      } }, [editingBlock ? 'Save block' : 'Add block']),
-      editingBlock ? el('button', { type: 'button', class: 'secondary', onclick: function () { editingBlock = null; drawBlockForm(); } }, ['Cancel']) : null
-    ]));
-  }
-  function drawList() {
-    clear(listCard);
-    if (!blocks.length) { listCard.appendChild(el('p', { class: 'muted', text: 'No rotation blocks yet.' })); return; }
-    blocks.forEach(function (block) {
-      var section = el('div');
-      section.appendChild(el('h3', { text: (block.label || block.header || 'Block') + ' · ' + fmtDate(block.start_date) + ' – ' + fmtDate(block.end_date) }));
-      var startInput = el('input', { type: 'date', value: block.start_date || '',
-        'aria-label': 'Start date for ' + (block.label || 'block') });
-      var endInput = el('input', { type: 'date', value: block.end_date || '',
-        'aria-label': 'End date for ' + (block.label || 'block') });
-      section.appendChild(el('div', { class: 'toolbar' }, [
-        startInput, el('span', { text: '–' }), endInput,
-        el('button', { type: 'button', class: 'secondary', onclick: function () {
-          if (!startInput.value || !endInput.value) { showMessage('Block needs start and end dates.', 'warning'); return; }
-          sb.from('rotation_blocks').update({ start_date: startInput.value, end_date: endInput.value })
-            .eq('id', block.id).then(function (r) {
-              if (r.error) throw r.error;
-              showMessage('Block dates saved: ' + fmtDate(startInput.value) + ' – ' + fmtDate(endInput.value) + '.', 'ok');
-              reload();
-            }).catch(function (e) { showMessage('Save failed: ' + errText(e), 'error'); });
-        } }, ['Save dates (' + fmtShort(block.start_date) + ' – ' + fmtShort(block.end_date) + ')']),
-        el('button', { type: 'button', class: 'danger', onclick: function () {
-          if (!window.confirm('Delete this block and its rotations?')) return;
-          sb.from('rotations').delete().eq('block_id', block.id).then(function (r) {
-            if (r.error) throw r.error;
-            return sb.from('rotation_blocks').delete().eq('id', block.id);
-          }).then(function (r) {
-            if (r.error) throw r.error;
-            showMessage('Block deleted.', 'ok'); reload();
-          }).catch(function (e) { showMessage('Delete failed: ' + errText(e), 'error'); });
-        } }, ['Delete block'])
-      ]));
-      var rotWrap = el('div', null, [el('p', { class: 'loading small', text: 'Loading rotations…' })]);
-      section.appendChild(rotWrap);
-      sb.from('rotations').select('*').eq('block_id', block.id).limit(1000).then(function (r) {
-        if (r.error) throw r.error;
-        clear(rotWrap);
-        var table = el('table', { 'aria-label': 'Rotations in block' });
-        table.appendChild(el('tr', null, ['Person', 'Rotation', ''].map(function (h) { return el('th', { text: h, scope: 'col' }); })));
-        (r.data || []).forEach(function (rot) {
-          var rotInput = el('input', { type: 'text', value: rot.rotation_text || '',
-            'aria-label': 'Rotation for ' + personName(rot.person_id, rot.person_raw) });
-          rotInput.addEventListener('change', function () {
-            rotInput.disabled = true;
-            sb.from('rotations').update({ rotation_text: rotInput.value.trim() || null })
-              .eq('id', rot.id).then(function (rr) {
-                rotInput.disabled = false;
-                if (rr.error) throw rr.error;
-                rotInput.classList.add('cell-saved');
-                showMessage('Rotation saved for ' + personName(rot.person_id, rot.person_raw) + '.', 'ok');
-              }).catch(function (e) {
-                rotInput.disabled = false; rotInput.classList.add('cell-error');
-                showMessage('Save failed: ' + errText(e), 'error');
-              });
-          });
-          table.appendChild(el('tr', null, [
-            el('td', { text: personName(rot.person_id, rot.person_raw) }),
-            el('td', null, [rotInput]),
-            el('td', null, [el('button', { type: 'button', class: 'danger', onclick: function () {
-              sb.from('rotations').delete().eq('id', rot.id).then(function (rr) {
-                if (rr.error) throw rr.error;
-                showMessage('Rotation deleted.', 'ok'); reload();
-              }).catch(function (e) { showMessage('Delete failed: ' + errText(e), 'error'); });
-            } }, ['Delete'])])
-          ]));
-        });
-        rotWrap.appendChild(el('div', { class: 'table-wrap' }, [table]));
-        // add rotation row
-        var personSel = personSelect(null, true);
-        personSel.setAttribute('aria-label', 'Rotation person');
-        var rawName = el('input', { type: 'text', placeholder: '…or raw name', 'aria-label': 'Raw person name' });
-        var rotText = el('input', { type: 'text', placeholder: 'Rotation text', 'aria-label': 'Rotation text' });
-        rotWrap.appendChild(el('div', { class: 'toolbar' }, [
-          personSel, rawName, rotText,
-          el('button', { type: 'button', onclick: function () {
-            if (!personSel.value && !rawName.value.trim()) { showMessage('Pick a person or enter a raw name.', 'warning'); return; }
-            sb.from('rotations').insert({
-              person_id: personSel.value || null,
-              person_raw: rawName.value.trim() || null,
-              block_id: block.id,
-              rotation_text: rotText.value.trim() || null,
-              kind: 'block'
-            }).then(function (rr) {
-              if (rr.error) throw rr.error;
-              showMessage('Rotation added.', 'ok'); reload();
-            }).catch(function (e) { showMessage('Add failed: ' + errText(e), 'error'); });
-          } }, ['Add rotation'])
-        ]));
-      }).catch(function (e) { clear(rotWrap); rotWrap.appendChild(el('p', { class: 'error-text', text: errText(e) })); });
-      listCard.appendChild(section);
-    });
-  }
-  drawBlockForm(); drawList();
-}
 
-// ---------- Change log (editors + admin) ----------
-function renderChangeLog(main) {
-  loadingInto(main, 'Loading change log…');
-  Promise.all([
-    sb.from('change_log').select('*').order('created_at', { ascending: false }).limit(200),
-    sb.from('profiles').select('id,username,display_name').limit(200)
-  ]).then(function (res) {
-      var r = res[0];
-      if (r.error) throw r.error;
-      var actorNames = {};
-      (res[1].data || []).forEach(function (p) {
-        actorNames[p.id] = p.display_name || p.username;
-      });
-      clear(main);
-      main.appendChild(el('h2', { text: 'Change Log (latest 200)' }));
-      var rows = r.data || [];
-      if (!rows.length) { main.appendChild(el('p', { class: 'muted', text: 'No changes recorded yet.' })); return; }
-      var table = el('table', { 'aria-label': 'Change log' });
-      table.appendChild(el('tr', null, ['When', 'Actor', 'Table', 'Record', 'Old', 'New'].map(function (h) {
-        return el('th', { text: h, scope: 'col' });
-      })));
-      rows.forEach(function (row) {
-        table.appendChild(el('tr', null, [
-          el('td', { text: row.created_at ? new Date(row.created_at).toLocaleString() : '' }),
-          el('td', { text: actorNames[row.actor] || row.actor || '' }),
-          el('td', { text: row.table_name || '' }),
-          el('td', { text: row.record_key || '' }),
-          el('td', { text: row.old_value == null ? '' : String(row.old_value) }),
-          el('td', { text: row.new_value == null ? '' : String(row.new_value) })
-        ]));
-      });
-      main.appendChild(el('div', { class: 'table-wrap' }, [table]));
-    }).catch(function (e) { errorCard(main, 'Could not load the change log', e); });
-}
-
-// ---------- Admin: statuses, settings, editors ----------
-function callManageEditors(body) {
-  return sb.auth.getSession().then(function (r) {
-    var session = r.data && r.data.session;
-    if (!session) throw new Error('Not signed in.');
-    return fetch(cfg.SUPABASE_URL + '/functions/v1/manage-editors', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + session.access_token,
-        'apikey': cfg.SUPABASE_ANON_KEY
-      },
-      body: JSON.stringify(body)
-    });
-  }).then(function (resp) {
-    return resp.json().catch(function () { return {}; }).then(function (data) {
-      if (!resp.ok) throw new Error((data && (data.error || data.message)) || ('Request failed (' + resp.status + ')'));
-      return data;
-    });
-  });
-}
-function renderAdmin(main) {
-  clear(main);
-  main.appendChild(el('h2', { text: 'Manage Editors' }));
-
-  // Statuses editor
-  var statusCard = el('section', { class: 'card' });
-  statusCard.appendChild(el('h3', { text: 'Statuses' }));
-  var editingStatus = null;
-  var statusForm = el('div');
-  var statusList = el('div');
-  statusCard.appendChild(statusForm); statusCard.appendChild(statusList);
-  main.appendChild(statusCard);
-  function drawStatusForm() {
-    clear(statusForm);
-    var s = editingStatus || {};
-    var name = textField('Name (verbatim, composites included)', s.name);
-    var category = selectField('Category',
-      ['clinic', 'preceptor', 'absence', 'specialty', 'call', 'other'].map(function (c) { return [c, c]; }),
-      s.category || 'other');
-    var components = textField('Components (comma list)', componentsOf(s).join(', '));
-    var counts = selectField('Counts in clinic total', [['true', 'Yes'], ['false', 'No']], s.counts_in_clinic_total ? 'true' : 'false');
-    var absence = selectField('Is absence', [['true', 'Yes'], ['false', 'No']], s.is_absence ? 'true' : 'false');
-    var color = textField('Color (hex, e.g. #92D050)', s.color);
-    var sortOrder = textField('Sort order', s.sort_order, { type: 'number' });
-    var active = selectField('Active', [['true', 'Yes'], ['false', 'No']], s.active === false ? 'false' : 'true');
-    statusForm.appendChild(el('div', { class: 'field-row' }, [name.wrap, category.wrap, components.wrap]));
-    statusForm.appendChild(el('div', { class: 'field-row' }, [counts.wrap, absence.wrap, color.wrap, sortOrder.wrap, active.wrap]));
-    statusForm.appendChild(el('div', { class: 'toolbar' }, [
-      el('button', { type: 'button', onclick: function () {
-        var payload = {
-          name: name.input.value.trim(),
-          category: category.input.value,
-          components: components.input.value.split(',').map(function (c) { return c.trim(); }).filter(Boolean),
-          counts_in_clinic_total: counts.input.value === 'true',
-          is_absence: absence.input.value === 'true',
-          color: color.input.value || null,
-          sort_order: sortOrder.input.value === '' ? null : +sortOrder.input.value,
-          active: active.input.value === 'true'
-        };
-        if (!payload.name) { showMessage('Status name is required.', 'warning'); return; }
-        if (!payload.components.length) payload.components = [payload.name];
-        var q = editingStatus ? sb.from('statuses').update(payload).eq('id', editingStatus.id)
-                              : sb.from('statuses').insert(payload);
-        q.then(function (r) {
-          if (r.error) throw r.error;
-          editingStatus = null;
-          return loadReferenceData();
-        }).then(function () { drawStatusForm(); drawStatusList(); showMessage('Status saved.', 'ok'); })
-          .catch(function (e) { showMessage('Save failed: ' + errText(e), 'error'); });
-      } }, [editingStatus ? 'Save status' : 'Add status']),
-      editingStatus ? el('button', { type: 'button', class: 'secondary', onclick: function () { editingStatus = null; drawStatusForm(); } }, ['Cancel']) : null
-    ]));
-  }
-  function drawStatusList() {
-    clear(statusList);
-    var table = el('table', { 'aria-label': 'Statuses list' });
-    table.appendChild(el('tr', null, ['Name', 'Category', 'Components', 'Counts', 'Absence', 'Color', 'Sort', 'Active', ''].map(function (h) {
-      return el('th', { text: h, scope: 'col' });
-    })));
-    state.statuses.forEach(function (s) {
-      table.appendChild(el('tr', null, [
-        el('td', { text: s.name }), el('td', { text: s.category || '' }),
-        el('td', { text: componentsOf(s).join(', ') }),
-        el('td', { text: s.counts_in_clinic_total ? 'Yes' : 'No' }),
-        el('td', { text: s.is_absence ? 'Yes' : 'No' }),
-        el('td', { text: s.color || '' }),
-        el('td', { text: s.sort_order == null ? '' : String(s.sort_order) }),
-        el('td', { text: s.active === false ? 'No' : 'Yes' }),
-        el('td', null, [el('button', { type: 'button', class: 'secondary', onclick: function () {
-          editingStatus = s; drawStatusForm(); window.scrollTo(0, 0);
-        } }, ['Edit'])])
-      ]));
-    });
-    statusList.appendChild(el('div', { class: 'table-wrap' }, [table]));
-  }
-  drawStatusForm(); drawStatusList();
-
-  // Settings
-  var settingsCard = el('section', { class: 'card' });
-  settingsCard.appendChild(el('h3', { text: 'Settings' }));
-  var outages = textField('Outages URL', state.settings.outages_url || OUTAGES_FALLBACK, { type: 'url' });
-  var siteTitle = textField('Site title', state.settings.site_title || 'Turfland Clinic Schedule');
-  settingsCard.appendChild(el('div', { class: 'field-row' }, [outages.wrap, siteTitle.wrap]));
-  settingsCard.appendChild(el('button', { type: 'button', onclick: function () {
-    Promise.all([
-      sb.from('settings').upsert({ key: 'outages_url', value: outages.input.value.trim() }, { onConflict: 'key' }),
-      sb.from('settings').upsert({ key: 'site_title', value: siteTitle.input.value.trim() }, { onConflict: 'key' })
-    ]).then(function (res) {
-      res.forEach(function (r) { if (r.error) throw r.error; });
-      return loadReferenceData();
-    }).then(function () { showMessage('Settings saved.', 'ok'); })
-      .catch(function (e) { showMessage('Save failed: ' + errText(e), 'error'); });
-  } }, ['Save settings']));
-  main.appendChild(settingsCard);
-
-  // Manage editors (Edge Function, admin only)
-  var editorsCard = el('section', { class: 'card' });
-  editorsCard.appendChild(el('h3', { text: 'Manage Editors' }));
-  var editorsOut = el('div', { 'aria-live': 'polite' });
-  function loadEditors() {
-    clear(editorsOut);
-    editorsOut.appendChild(el('p', { class: 'loading', text: 'Loading editors…' }));
-    callManageEditors({ action: 'list' }).then(function (data) {
-      var editors = (data && (data.editors || data.profiles || data.data)) || (Array.isArray(data) ? data : []);
-      clear(editorsOut);
-      if (!editors.length) { editorsOut.appendChild(el('p', { class: 'muted', text: 'No editor accounts returned.' })); return; }
-      var table = el('table', { 'aria-label': 'Editor accounts' });
-      table.appendChild(el('tr', null, ['Username', 'Display name', 'Role', 'Active', 'Actions'].map(function (h) {
-        return el('th', { text: h, scope: 'col' });
-      })));
-      editors.forEach(function (ed) {
-        var actions = el('span');
-        var resetBtn = el('button', { type: 'button', class: 'secondary', onclick: function () {
-          var pw = window.prompt('New password for ' + ed.username + ':');
-          if (!pw) return;
-          callManageEditors({ action: 'reset-password', username: ed.username, password: pw })
-            .then(function () { showMessage('Password reset for ' + ed.username + '.', 'ok'); })
-            .catch(function (e) { showMessage('Reset failed: ' + errText(e), 'error'); });
-        } }, ['Reset password']);
-        actions.appendChild(resetBtn);
-        actions.appendChild(document.createTextNode(' '));
-        if (ed.active === false) {
-          actions.appendChild(el('button', { type: 'button', class: 'secondary', onclick: function () {
-            callManageEditors({ action: 'reactivate', username: ed.username })
-              .then(function () { showMessage(ed.username + ' reactivated.', 'ok'); loadEditors(); })
-              .catch(function (e) { showMessage('Reactivate failed: ' + errText(e), 'error'); });
-          } }, ['Reactivate']));
-        } else {
-          actions.appendChild(el('button', { type: 'button', class: 'danger', onclick: function () {
-            if (!window.confirm('Deactivate editor ' + ed.username + '?')) return;
-            callManageEditors({ action: 'deactivate', username: ed.username })
-              .then(function () { showMessage(ed.username + ' deactivated.', 'ok'); loadEditors(); })
-              .catch(function (e) { showMessage('Deactivate failed: ' + errText(e), 'error'); });
-          } }, ['Deactivate']));
-        }
-        table.appendChild(el('tr', null, [
-          el('td', { text: ed.username || '' }),
-          el('td', { text: ed.display_name || '' }),
-          el('td', { text: ed.role || '' }),
-          el('td', { text: ed.active === false ? 'No' : 'Yes' }),
-          el('td', null, [actions])
-        ]));
-      });
-      editorsOut.appendChild(el('div', { class: 'table-wrap' }, [table]));
-    }).catch(function (e) {
-      clear(editorsOut);
-      editorsOut.appendChild(el('p', { class: 'error-text', text: 'Could not list editors: ' + errText(e) }));
-    });
-  }
-  var newUsername = textField('New username', '');
-  var newDisplay = textField('Display name', '');
-  var newPassword = textField('Password', '', { type: 'password', autocomplete: 'new-password' });
-  var newRole = selectField('Role', [['editor', 'Editor'], ['admin', 'Manage Editors']], 'editor');
-  editorsCard.appendChild(el('div', { class: 'field-row' }, [newUsername.wrap, newDisplay.wrap, newPassword.wrap, newRole.wrap]));
-  editorsCard.appendChild(el('div', { class: 'toolbar' }, [
-    el('button', { type: 'button', onclick: function () {
-      callManageEditors({
-        action: 'create',
-        username: newUsername.input.value.trim().toLowerCase(),
-        display_name: newDisplay.input.value.trim(),
-        password: newPassword.input.value,
-        role: newRole.input.value
-      }).then(function () {
-        showMessage('Editor created.', 'ok');
-        newUsername.input.value = ''; newDisplay.input.value = ''; newPassword.input.value = '';
-        loadEditors();
-      }).catch(function (e) { showMessage('Create failed: ' + errText(e), 'error'); });
-    } }, ['Create editor']),
-    el('button', { type: 'button', class: 'secondary', onclick: loadEditors }, ['Refresh list'])
+  // Generate full fiscal year
+  var genCard = el('section', { class: 'card' });
+  genCard.appendChild(el('h3', { text: 'Create a full year of blocks' }));
+  var fyInput = el('input', { type: 'number', 'aria-label': 'Fiscal year ending',
+    value: String(Number(todayISO().slice(5, 7)) >= 7
+      ? Number(todayISO().slice(0, 4)) + 1 : Number(todayISO().slice(0, 4))) });
+  var firstStart = el('input', { type: 'date', 'aria-label': 'First block start' });
+  var blockWeeks = el('input', { type: 'number', value: '4', min: '1', max: '8',
+    'aria-label': 'Weeks per block' });
+  var blockCount = el('input', { type: 'number', value: '13', min: '1', max: '20',
+    'aria-label': 'Number of blocks' });
+  var genMsg = el('p', { class: 'small', 'aria-live': 'polite' });
+  genCard.appendChild(el('div', { class: 'field-row' }, [
+    el('div', { class: 'field' }, [el('label', { text: 'Fiscal year ending (e.g. 2028 = FY28)' }), fyInput]),
+    el('div', { class: 'field' }, [el('label', { text: 'First block starts' }), firstStart]),
+    el('div', { class: 'field' }, [el('label', { text: 'Weeks per block' }), blockWeeks]),
+    el('div', { class: 'field' }, [el('label', { text: 'Number of blocks' }), blockCount])
   ]));
-  editorsCard.appendChild(editorsOut);
-  main.appendChild(editorsCard);
-  // Statuses/settings are rarely needed: tuck them under Advanced
-  var advanced = el('details', { class: 'card admin-advanced' }, [
-    el('summary', { text: 'Advanced: statuses & site settings' })]);
-  main.appendChild(advanced);
-  advanced.appendChild(statusCard);
-  advanced.appendChild(settingsCard);
-  loadEditors();
+  genCard.appendChild(el('div', { class: 'toolbar' }, [
+    el('button', { type: 'button', text: 'Generate blocks', onclick: function () {
+      var fy = Number(fyInput.value), weeks = Number(blockWeeks.value),
+        count = Number(blockCount.value);
+      var start = firstStart.value || ((fy - 1) + '-07-01');
+      if (!fy || !weeks || !count) { genMsg.textContent = 'Fill in fiscal year, weeks, and count.'; return; }
+      var existingInFY = blocks.filter(function (b) {
+        var y = Number(b.start_date.slice(0, 4)), m = Number(b.start_date.slice(5, 7));
+        return (m >= 7 ? y + 1 : y) === fy;
+      });
+      if (existingInFY.length && !window.confirm('FY' + String(fy).slice(2) +
+          ' already has ' + existingInFY.length + ' block(s). Add ' + count + ' more anyway?')) return;
+      if (!window.confirm('Create ' + count + ' blocks of ' + weeks + ' weeks starting ' +
+          fmtDate(start) + '?')) return;
+      var jobs = [];
+      for (var i = 0; i < count; i++) {
+        var bStart = addDaysISO(start, i * weeks * 7);
+        var bEnd = addDaysISO(bStart, weeks * 7 - 1);
+        jobs.push({ label: 'Block ' + (i + 1),
+          header: fmtShort(bStart) + ' – ' + fmtShort(bEnd),
+          start_date: bStart, end_date: bEnd });
+      }
+      sb.from('rotation_blocks').insert(jobs).then(function (r) {
+        if (r.error) throw r.error;
+        showMessage('Created ' + count + ' blocks for FY' + String(fy).slice(2) + '.', 'ok');
+        reload();
+      }).catch(function (e) { genMsg.textContent = 'Generate failed: ' + errText(e); });
+    } })
+  ]));
+  genCard.appendChild(genMsg);
+  main.appendChild(genCard);
+
+  // Add single block
+  var addCard = el('section', { class: 'card' });
+  addCard.appendChild(el('h3', { text: 'Add a block' }));
+  var aLabel = el('input', { type: 'text', placeholder: 'Block 14', 'aria-label': 'Block label' });
+  var aStart = el('input', { type: 'date', 'aria-label': 'Block start' });
+  var aEnd = el('input', { type: 'date', 'aria-label': 'Block end' });
+  addCard.appendChild(el('div', { class: 'field-row' }, [
+    el('div', { class: 'field' }, [el('label', { text: 'Label' }), aLabel]),
+    el('div', { class: 'field' }, [el('label', { text: 'Start' }), aStart]),
+    el('div', { class: 'field' }, [el('label', { text: 'End' }), aEnd])
+  ]));
+  addCard.appendChild(el('div', { class: 'toolbar' }, [
+    el('button', { type: 'button', text: 'Add block', onclick: function () {
+      if (!aStart.value || !aEnd.value) { showMessage('Pick start and end dates.', 'error'); return; }
+      sb.from('rotation_blocks').insert({
+        label: aLabel.value.trim() || 'Block',
+        header: fmtShort(aStart.value) + ' – ' + fmtShort(aEnd.value),
+        start_date: aStart.value, end_date: aEnd.value
+      }).then(function (r) {
+        if (r.error) throw r.error;
+        showMessage('Block added.', 'ok'); reload();
+      }).catch(function (e) { showMessage('Add failed: ' + errText(e), 'error'); });
+    } })
+  ]));
+  main.appendChild(addCard);
+
+  // Existing blocks: dates + delete only
+  var listCard = el('section', { class: 'card' });
+  listCard.appendChild(el('h3', { text: 'Blocks' }));
+  blocks.slice().sort(function (a, b) {
+    return a.start_date < b.start_date ? -1 : 1;
+  }).forEach(function (b) {
+    var startIn = el('input', { type: 'date', value: b.start_date,
+      'aria-label': (b.label || 'Block') + ' start' });
+    var endIn = el('input', { type: 'date', value: b.end_date,
+      'aria-label': (b.label || 'Block') + ' end' });
+    listCard.appendChild(el('div', { class: 'toolbar' }, [
+      el('strong', { text: (b.label || 'Block') + ' · ' + fmtShort(b.start_date) +
+        ' – ' + fmtShort(b.end_date) }),
+      startIn, el('span', { text: '–' }), endIn,
+      el('button', { type: 'button', class: 'secondary',
+        text: 'Save dates (' + fmtShort(b.start_date) + ' – ' + fmtShort(b.end_date) + ')',
+        onclick: function () {
+          sb.from('rotation_blocks').update({
+            start_date: startIn.value, end_date: endIn.value,
+            header: fmtShort(startIn.value) + ' – ' + fmtShort(endIn.value)
+          }).eq('id', b.id).then(function (r) {
+            if (r.error) throw r.error;
+            showMessage((b.label || 'Block') + ' dates saved.', 'ok'); reload();
+          }).catch(function (e) { showMessage('Save failed: ' + errText(e), 'error'); });
+        } }),
+      el('button', { type: 'button', class: 'danger', text: 'Delete block', onclick: function () {
+        if (!window.confirm('Delete ' + (b.label || 'this block') + ' (' +
+            fmtShort(b.start_date) + ' – ' + fmtShort(b.end_date) +
+            ')? Its rotation entries go with it.')) return;
+        sb.from('rotation_blocks').delete().eq('id', b.id).then(function (r) {
+          if (r.error) throw r.error;
+          showMessage('Block deleted.', 'ok'); reload();
+        }).catch(function (e) { showMessage('Delete failed: ' + errText(e), 'error'); });
+      } })
+    ]));
+  });
+  main.appendChild(listCard);
 }
 
-
-// ---------- Master Template ----------
 function renderTemplate(main) {
   loadingInto(main, 'Loading master template…');
   sb.from('default_patterns').select('*').limit(3000).then(function (r) {
