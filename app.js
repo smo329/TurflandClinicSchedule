@@ -2982,9 +2982,23 @@ function renderInpatient(main) {
           });
         });
       }
-      return sb.from('inpatient_coverage').upsert(covJobs, { onConflict: 'date' })
-        .then(function (rr) {
+      var prevPeople = [];
+      dates.forEach(function (date) {
+        var prev = byDate[date];
+        if (prev && prev !== personId && prevPeople.indexOf(prev) === -1) prevPeople.push(prev);
+      });
+      var clearPrev = Promise.resolve();
+      if (prevPeople.length && inpatientStatus && weekdayDates.length) {
+        clearPrev = sb.from('assignments').delete()
+          .in('person_id', prevPeople).eq('status_id', inpatientStatus.id)
+          .in('date', weekdayDates)
+          .then(function (rr) { if (rr.error) throw rr.error; });
+      }
+      return clearPrev.then(function () {
+        return sb.from('inpatient_coverage').upsert(covJobs, { onConflict: 'date' });
+      }).then(function (rr) {
           if (rr.error) throw rr.error;
+          dates.forEach(function (date) { byDate[date] = personId || null; });
           if (!assignJobs.length) return null;
           return sb.from('assignments').upsert(assignJobs,
             { onConflict: 'person_id,date,half' }).then(function (r2) {
