@@ -2133,6 +2133,15 @@ function renderAdmin(main) {
 }
 
 // ---------- view router + init ----------
+var THEMES = [
+  ['uk-blue', 'UK Blue'], ['dark', 'Dark'], ['slate', 'Slate'],
+  ['teal', 'Teal'], ['plum', 'Plum'], ['contrast', 'High Contrast']
+];
+function applyTheme(name) {
+  var valid = THEMES.some(function (t) { return t[0] === name; });
+  document.documentElement.dataset.theme = valid ? name : 'uk-blue';
+  try { localStorage.setItem('turfland-theme', document.documentElement.dataset.theme); } catch (e) {}
+}
 function renderAccount(main) {
   clear(main);
   var card = el('div', { class: 'card' });
@@ -2152,6 +2161,23 @@ function renderAccount(main) {
           showMessage('Display name saved.', 'ok');
         }).catch(function (e) { showMessage('Save failed: ' + errText(e), 'error'); });
     } }, ['Save name'])]));
+  card.appendChild(el('h3', { text: 'Color scheme' }));
+  var themeRow = el('div', { class: 'toolbar theme-row' });
+  THEMES.forEach(function (t) {
+    var btn = el('button', { type: 'button',
+      class: 'theme-swatch theme-' + t[0] + ((state.profile.theme || 'uk-blue') === t[0] ? ' selected' : ''),
+      onclick: function () {
+        applyTheme(t[0]);
+        state.profile.theme = t[0];
+        themeRow.querySelectorAll('.theme-swatch').forEach(function (b) { b.classList.remove('selected'); });
+        btn.classList.add('selected');
+        sb.from('profiles').update({ theme: t[0] }).eq('id', state.profile.id)
+          .then(function (r) { if (r.error) throw r.error; showMessage('Color scheme saved to your account.', 'ok'); })
+          .catch(function (e) { showMessage('Theme applied here, but saving failed: ' + errText(e), 'warning'); });
+      } }, [t[1]]);
+    themeRow.appendChild(btn);
+  });
+  card.appendChild(themeRow);
   card.appendChild(el('h3', { text: 'Change password' }));
   var pw1 = el('input', { type: 'password', placeholder: 'New password', 'aria-label': 'New password', autocomplete: 'new-password' });
   var pw2 = el('input', { type: 'password', placeholder: 'Confirm new password', 'aria-label': 'Confirm new password', autocomplete: 'new-password' });
@@ -2197,6 +2223,7 @@ function renderView() {
   }
 }
 function init() {
+  try { applyTheme(localStorage.getItem('turfland-theme') || 'uk-blue'); } catch (e) {}
   if (!configReady) {
     var banner = $('setup-banner');
     banner.hidden = false;
