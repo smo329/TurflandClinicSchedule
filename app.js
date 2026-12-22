@@ -1271,6 +1271,92 @@ function statusSelect(currentId, ariaLabel, person) {
   if (currentId) sel.value = currentId;
   return sel;
 }
+
+// Out popup: note type / free text, coverage, and date range in one step
+function openOutDialog(person, date, half, onDone) {
+  var outStatus = state.statuses.filter(function (s) { return s.name === 'Out'; })[0];
+  var overlay = el('div', { class: 'modal-overlay' });
+  var box = el('div', { class: 'modal-box card', role: 'dialog', 'aria-modal': 'true',
+    'aria-label': 'Mark ' + person.display_name + ' out' });
+  box.appendChild(el('h3', { text: person.display_name + ' — Out' }));
+  var noteSel = absenceNoteSelect('', 'Absence note');
+  var freeText = el('input', { type: 'text', placeholder: 'Or type a custom note…',
+    'aria-label': 'Custom absence note' });
+  var covSel = coverageSelect('', 'Coverage for ' + person.display_name);
+  var startDate = el('input', { type: 'date', value: date, 'aria-label': 'Start date' });
+  var startHalf = el('select', { 'aria-label': 'Start half' }, [
+    el('option', { value: 'AM', text: 'AM' }), el('option', { value: 'PM', text: 'PM' })]);
+  startHalf.value = half;
+  var endDate = el('input', { type: 'date', value: date, 'aria-label': 'End date' });
+  var endHalf = el('select', { 'aria-label': 'End half' }, [
+    el('option', { value: 'AM', text: 'AM' }), el('option', { value: 'PM', text: 'PM' })]);
+  endHalf.value = half;
+  function field(label, control) {
+    return el('div', { class: 'field' }, [el('label', { text: label }), control]);
+  }
+  box.appendChild(field('Note', noteSel));
+  box.appendChild(field('Custom note (optional, overrides dropdown)', freeText));
+  box.appendChild(field('Coverage', covSel));
+  box.appendChild(el('div', { class: 'field-row' }, [
+    field('From', el('span', { class: 'date-half' }, [startDate, startHalf])),
+    field('Through', el('span', { class: 'date-half' }, [endDate, endHalf]))
+  ]));
+  box.appendChild(el('p', { class: 'small muted',
+    text: 'Applies Out to every weekday half-day in the range and adds the absence note/coverage below.' }));
+  var msg = el('p', { class: 'small', 'aria-live': 'polite' });
+  box.appendChild(msg);
+  function close(result) { overlay.remove(); onDone(result); }
+  var saveBtn = el('button', { type: 'button', text: 'Save absence', onclick: function () {
+    var note = freeText.value.trim() || noteSel.value || null;
+    var slots = [];
+    var cur = startDate.value, guard = 0;
+    if (!cur || !endDate.value || endDate.value < cur) {
+      msg.textContent = 'Check the date range.'; return;
+    }
+    while (cur <= endDate.value && guard++ < 120) {
+      var dow = parseISO(cur).getDay();
+      if (dow >= 1 && dow <= 5) {
+        ['AM', 'PM'].forEach(function (h) {
+          if (cur === startDate.value && h === 'AM' && startHalf.value === 'PM') return;
+          if (cur === endDate.value && h === 'PM' && endHalf.value === 'AM') return;
+          slots.push({ person_id: person.id, date: cur, half: h, status_id: outStatus.id,
+            source: 'editor', updated_by: state.user ? state.user.id : null,
+            updated_at: new Date().toISOString() });
+        });
+      }
+      cur = addDaysISO(cur, 1);
+    }
+    if (!slots.length) { msg.textContent = 'No weekday half-days in that range.'; return; }
+    saveBtn.disabled = true; msg.textContent = 'Saving…';
+    var weeks = {};
+    slots.forEach(function (sl) { weeks[mondayOfISO(sl.date)] = true; });
+    sb.from('assignments').upsert(slots, { onConflict: 'person_id,date,half' })
+      .then(function (r) {
+        if (r.error) throw r.error;
+        return Promise.all(Object.keys(weeks).map(function (wk) {
+          return sb.from('coverage_notes').upsert({
+            person_id: person.id, week_start: wk,
+            note_override: note, coverage_text: covSel.value || null
+          }, { onConflict: 'person_id,week_start' });
+        }));
+      }).then(function (res) {
+        res.forEach(function (r) { if (r.error) throw r.error; });
+        showMessage(person.display_name + ' marked out (' + slots.length + ' half-days).', 'ok');
+        close(true);
+      }).catch(function (e) {
+        saveBtn.disabled = false;
+        msg.textContent = 'Save failed: ' + errText(e);
+      });
+  } });
+  box.appendChild(el('div', { class: 'toolbar' }, [saveBtn,
+    el('button', { type: 'button', class: 'secondary', text: 'Cancel',
+      onclick: function () { close(false); } })]));
+  overlay.appendChild(box);
+  overlay.addEventListener('click', function (ev) { if (ev.target === overlay) close(false); });
+  document.body.appendChild(overlay);
+  noteSel.focus();
+}
+
 function upsertAssignment(personId, date, half, statusId, source) {
   if (!statusId) {
     return sb.from('assignments').delete()
@@ -1473,6 +1559,20 @@ function drawEditWeek(main, d) {
             var sel = statusSelect(existing ? existing.status_id : '',
               person.display_name + ' ' + DAY_NAMES[di2] + ' ' + half + ' status', person);
             sel.addEventListener('change', function () {
+              var chosen = sel.value ? state.statusById[sel.value] : null;
+              if (chosen && chosen.name === 'Out') {
+                var prevId = map[person.id + '|' + date + '|' + half]
+                  ? map[person.id + '|' + date + '|' + half].status_id : '';
+                openOutDialog(person, date, half, function (saved) {
+                  if (saved) {
+                    var y = window.scrollY;
+                    renderEditWeek(main).then(function () { window.scrollTo(0, y); });
+                  } else {
+                    sel.value = prevId;
+                  }
+                });
+                return;
+              }
               var prev = map[person.id + '|' + date + '|' + half];
               var prevStatus = prev ? state.statusById[prev.status_id] : null;
               var newStatus = sel.value ? state.statusById[sel.value] : null;

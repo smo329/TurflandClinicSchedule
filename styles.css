@@ -268,3 +268,8 @@ th{background:color-mix(in srgb,var(--accent) 10%,var(--card))}
 .holiday-banner{background:linear-gradient(120deg,#7b1e3b,#b3264d);color:#fff;font-weight:800;
   font-size:1.15rem;text-align:center;padding:22px 10px;border-radius:10px;margin:8px 0;letter-spacing:.02em}
 .hidden{display:none!important}
+.modal-overlay{position:fixed;inset:0;background:rgba(8,20,35,.55);z-index:200;
+  display:flex;align-items:center;justify-content:center;padding:16px}
+.modal-box{max-width:520px;width:100%;max-height:92vh;overflow:auto;margin:0}
+.date-half{display:flex;gap:6px}
+.date-half select{width:76px}
