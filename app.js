@@ -288,7 +288,7 @@ function navItems() {
     items.push(['people', 'People'], ['edit', 'Edit Week'], ['people-editor', 'People Editor'],
       ['rotations-editor', 'Rotation Blocks'], ['changelog', 'Change Log'], ['account', 'Account']);
   }
-  if (isAdmin()) items.push(['admin', 'Admin']);
+  if (isAdmin()) items.push(['admin', 'Manage Editors']);
   return items;
 }
 function renderNav() {
@@ -2109,7 +2109,7 @@ function renderAdmin(main) {
   var newUsername = textField('New username', '');
   var newDisplay = textField('Display name', '');
   var newPassword = textField('Password', '', { type: 'password', autocomplete: 'new-password' });
-  var newRole = selectField('Role', [['editor', 'Editor'], ['admin', 'Admin']], 'editor');
+  var newRole = selectField('Role', [['editor', 'Editor'], ['admin', 'Manage Editors']], 'editor');
   editorsCard.appendChild(el('div', { class: 'field-row' }, [newUsername.wrap, newDisplay.wrap, newPassword.wrap, newRole.wrap]));
   editorsCard.appendChild(el('div', { class: 'toolbar' }, [
     el('button', { type: 'button', onclick: function () {
