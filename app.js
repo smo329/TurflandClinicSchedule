@@ -2661,7 +2661,7 @@ function renderTemplate(main) {
         grid.appendChild(head);
         var row = el('tr', null, [el('td', { text: (templates.filter(function (t) {
           return t.id === tSel.value; })[0] || {}).name || '' })]);
-        for (var wd = 1; wd <= 5; wd++) ['AM', 'PM'].forEach(function (half) {
+        for (var wd = 1; wd <= 5; wd++) (function (wd) { ['AM', 'PM'].forEach(function (half) {
           var sel = statusSelect(cellMap[wd + '|' + half] || '',
             'Template ' + DAY_NAMES[wd - 1] + ' ' + half, null);
           sel.addEventListener('change', function () {
@@ -2681,8 +2681,9 @@ function renderTemplate(main) {
             }
           });
           row.appendChild(el('td', null, [sel]));
-        });
+        }); })(wd);
         grid.appendChild(row);
+        stackGrid(grid);
         rotBody.appendChild(el('div', { class: 'edit-grid-wrap' }, [grid]));
 
         // Apply to resident + block/range
