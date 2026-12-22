@@ -115,3 +115,11 @@ summary{cursor:pointer;font-weight:700}
   body.print-portrait .team-col li,body.print-portrait .plain-list li{font-size:7.5pt}
   body.print-portrait .clinic-total{padding:0 6px}
 }
+
+.blocks-table th.current-block{background:#fff3cd}
+.blocks-table td.block-name{font-weight:700;white-space:nowrap}
+.team-bg-Pink{background:#ffd7f2}.team-bg-Green{background:#cdeeb0}
+.team-bg-Red{background:#ffc9c9}.team-bg-Blue{background:#bcd9f7}
+.team-bg-Purple{background:#ddc8f5}
+.block-cell{width:100%;min-width:110px;border:1px solid transparent;background:transparent;padding:4px}
+.block-cell:hover,.block-cell:focus{border-color:var(--border);background:#fff}

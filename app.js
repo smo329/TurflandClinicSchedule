@@ -252,7 +252,7 @@ function refreshSession() {
 
 // ---------- navigation ----------
 var PUBLIC_VIEWS = [
-  ['week', 'Week'], ['provider', 'Provider Search'], ['coverage', 'Coverage'], ['people', 'People']
+  ['week', 'Week'], ['blocks', 'Resident Blocks'], ['provider', 'Provider Search'], ['coverage', 'Coverage'], ['people', 'People']
 ];
 function navItems() {
   var items = PUBLIC_VIEWS.slice();
@@ -1373,6 +1373,98 @@ function renderPeopleEditor(main) {
   drawForm(); drawList();
 }
 
+
+// ---------- Resident Blocks ----------
+function renderResidentBlocks(main) {
+  loadingInto(main, 'Loading resident blocks…');
+  Promise.all([
+    sb.from('rotation_blocks').select('*').order('start_date').limit(200),
+    sb.from('rotations').select('*').limit(2000)
+  ]).then(function (res) {
+    if (res[0].error) throw res[0].error;
+    if (res[1].error) throw res[1].error;
+    var blocks = res[0].data || [];
+    var cellMap = {};
+    (res[1].data || []).forEach(function (r) {
+      if (!r.person_id || !r.block_id) return;
+      var key = r.person_id + '|' + r.block_id;
+      if (!cellMap[key]) cellMap[key] = [];
+      cellMap[key].push(r);
+    });
+    clear(main);
+    main.appendChild(el('h2', { text: 'Resident Blocks' }));
+    if (isEditor()) main.appendChild(el('p', { class: 'muted small',
+      text: 'Free text — click a cell, type the rotation, and tab/click away to save. Clear a cell to remove it.' }));
+    var today = todayISO();
+    var residents = state.people.filter(function (p) {
+      return p.type === 'Resident' && p.active !== false;
+    });
+    [1, 2, 3, 4].forEach(function (pgy) {
+      var group = residents.filter(function (p) { return p.pgy === pgy; })
+        .sort(function (a, b) { return sortPeople(a, b); });
+      if (!group.length) return;
+      var card = el('section', { class: 'card' });
+      var table = el('table', { class: 'blocks-table', 'aria-label': 'PGY' + pgy + ' resident blocks' });
+      var head = el('tr', null, [el('th', { text: 'Resident' })].concat(blocks.map(function (b) {
+        var current = b.start_date <= today && b.end_date >= today;
+        return el('th', { class: current ? 'current-block' : '',
+          text: (b.label || 'Block') + (b.header ? ' · ' + b.header : '') });
+      })));
+      table.appendChild(head);
+      var sub = el('tr', null, [el('th', { text: 'PGY' + pgy })].concat(blocks.map(function (b) {
+        return el('th', { class: 'muted small', text: fmtShort(b.start_date) + '–' + fmtShort(b.end_date) });
+      })));
+      table.appendChild(sub);
+      group.forEach(function (person) {
+        var tr = el('tr');
+        tr.appendChild(el('td', { class: 'block-name team-bg-' + (person.team || ''),
+          text: person.sort_name || person.display_name }));
+        blocks.forEach(function (b) {
+          var rows = cellMap[person.id + '|' + b.id] || [];
+          var mainRow = rows.filter(function (r) { return r.kind === 'block'; })[0] || rows[0] || null;
+          var extra = rows.filter(function (r) { return r !== mainRow; })
+            .map(function (r) { return r.rotation_text; }).filter(Boolean).join(' / ');
+          var text = mainRow ? (mainRow.rotation_text || '') : '';
+          if (isEditor()) {
+            var input = el('input', { type: 'text', class: 'block-cell', value: text,
+              'aria-label': person.display_name + ' ' + (b.label || 'block') + ' rotation' });
+            input.addEventListener('change', function () {
+              var val = input.value.trim();
+              input.disabled = true;
+              var q;
+              if (!val && mainRow) q = sb.from('rotations').delete().eq('id', mainRow.id);
+              else if (mainRow) q = sb.from('rotations').update({ rotation_text: val }).eq('id', mainRow.id);
+              else if (val) q = sb.from('rotations').insert({
+                person_id: person.id, person_raw: person.sort_name || person.display_name,
+                block_id: b.id, rotation_text: val, kind: 'block' }).select().single();
+              else { input.disabled = false; return; }
+              q.then(function (r) {
+                input.disabled = false;
+                if (r.error) throw r.error;
+                if (r.data && r.data.id) mainRow = r.data;
+                if (!val) mainRow = null;
+                input.classList.add('cell-saved');
+                showMessage('Saved ' + person.display_name + ' ' + (b.label || '') + '.', 'ok');
+              }).catch(function (e) {
+                input.disabled = false; input.classList.add('cell-error');
+                showMessage('Save failed: ' + errText(e), 'error');
+              });
+            });
+            var td = el('td', null, [input]);
+            if (extra) td.appendChild(el('div', { class: 'muted small', text: extra }));
+            tr.appendChild(td);
+          } else {
+            tr.appendChild(el('td', { text: [text, extra].filter(Boolean).join(' / ') }));
+          }
+        });
+        table.appendChild(tr);
+      });
+      card.appendChild(el('div', { class: 'table-wrap' }, [table]));
+      main.appendChild(card);
+    });
+  }).catch(function (e) { errorCard(main, 'Could not load resident blocks', e); });
+}
+
 // ---------- Rotation blocks editor ----------
 function renderRotationsEditor(main) {
   loadingInto(main, 'Loading rotation blocks…');
@@ -1747,6 +1839,7 @@ function renderView() {
   if (!state.cacheLoaded) { loadingInto(main); return; }
   switch (state.view) {
     case 'week': renderWeek(main); break;
+    case 'blocks': renderResidentBlocks(main); break;
     case 'provider': renderProvider(main); break;
     case 'coverage': renderCoverage(main); break;
     case 'people': renderPeople(main); break;
