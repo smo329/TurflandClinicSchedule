@@ -1944,7 +1944,24 @@ function renderResidentBlocks(main) {
   ]).then(function (res) {
     if (res[0].error) throw res[0].error;
     if (res[1].error) throw res[1].error;
-    var blocks = res[0].data || [];
+    var allBlocks = res[0].data || [];
+    function fiscalYear(iso) {
+      var y = Number(iso.slice(0, 4)), m = Number(iso.slice(5, 7));
+      return m >= 7 ? y + 1 : y; // FY27 = Jul 2026-Jun 2027
+    }
+    var years = [];
+    allBlocks.forEach(function (b) {
+      var fy = fiscalYear(b.start_date);
+      if (years.indexOf(fy) === -1) years.push(fy);
+    });
+    years.sort();
+    var currentFY = fiscalYear(todayISO());
+    if (!state.blocksFY || years.indexOf(state.blocksFY) === -1) {
+      state.blocksFY = years.indexOf(currentFY) !== -1 ? currentFY : years[years.length - 1];
+    }
+    var blocks = allBlocks.filter(function (b) {
+      return fiscalYear(b.start_date) === state.blocksFY;
+    });
     var cellMap = {};
     (res[1].data || []).forEach(function (r) {
       if (!r.person_id || !r.block_id) return;
@@ -1956,6 +1973,20 @@ function renderResidentBlocks(main) {
     main.appendChild(el('h2', { text: 'Resident Blocks' }));
     if (isEditor()) main.appendChild(el('p', { class: 'muted small',
       text: 'Free text — click a cell, type the rotation, and tab/click away to save. Clear a cell to remove it.' }));
+    if (years.length > 1) {
+      var fySel = el('select', { 'aria-label': 'Fiscal year' });
+      years.forEach(function (fy) {
+        fySel.appendChild(el('option', { value: String(fy), text: 'FY' + String(fy).slice(2) +
+          ' (Jul ' + (fy - 1) + '–Jun ' + fy + ')' + (fy === currentFY ? ' — current' : '') }));
+      });
+      fySel.value = String(state.blocksFY);
+      fySel.addEventListener('change', function () {
+        state.blocksFY = Number(fySel.value);
+        renderResidentBlocks(main);
+      });
+      main.appendChild(el('div', { class: 'toolbar' }, [
+        el('label', { text: 'Fiscal year ' }), fySel]));
+    }
     var today = todayISO();
     var residents = state.people.filter(function (p) {
       return p.type === 'Resident' && p.active !== false;
