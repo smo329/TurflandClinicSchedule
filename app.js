@@ -1730,7 +1730,7 @@ function drawEditWeek(main, d) {
       if (group !== lastGroup) {
         lastGroup = group;
         var gr = el('tr', { class: 'group-row' });
-        var td = el('td', { text: group }); td.colSpan = 11;
+        var td = el('td', { class: person.team ? 'team-bg-' + person.team : '', text: group }); td.colSpan = 11;
         gr.appendChild(td); table.appendChild(gr);
       }
       var tr = el('tr');
@@ -2673,7 +2673,7 @@ function renderTemplate(main) {
       if (group !== lastGroup) {
         lastGroup = group;
         var gr = el('tr', { class: 'group-row' });
-        var gtd = el('td', { text: group }); gtd.colSpan = 11;
+        var gtd = el('td', { class: person.team ? 'team-bg-' + person.team : '', text: group }); gtd.colSpan = 11;
         gr.appendChild(gtd); table.appendChild(gr);
       }
       var tr = el('tr', null, [el('td', { text: person.display_name })]);
