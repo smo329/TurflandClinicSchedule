@@ -118,6 +118,7 @@ summary{cursor:pointer;font-weight:700}
   body.print-portrait .team-col li,body.print-portrait .plain-list li{font-size:7.5pt}
   body.print-portrait .clinic-total{padding:0 6px}
   body.print-portrait .day-grid-wrap{display:none!important}
+  body.print-portrait .site-header{display:none!important}
   body.print-portrait .panels{display:none!important}
   body.print-landscape .day-grid-wrap{display:none!important}
   body.print-landscape .panels{display:none!important}
@@ -141,7 +142,7 @@ summary{cursor:pointer;font-weight:700}
   .pl-inpatient{background:#00e5ee;font-weight:700;text-align:center;padding:4px;margin-top:auto}
   .pl-qr{display:flex;justify-content:center;align-items:center;gap:18px;margin-top:14px;text-align:center;font-size:13pt}
   .pl-qr img{width:120px;height:120px}
-  body.print-portrait .print-portrait-table{display:table;width:100%;border-collapse:collapse;table-layout:fixed;font-size:6.5pt;line-height:1.15}
+  body.print-portrait .print-portrait-table{display:table;width:100%;border-collapse:collapse;table-layout:fixed;font-size:6pt;line-height:1.1}
   .print-portrait-table th,.print-portrait-table td{border:1px solid #333;padding:1px 2px;vertical-align:top;position:relative}
   .print-portrait-table .pt-day{background:#eee;text-align:center;font-size:9pt}
   .print-portrait-table .pt-band{background:#000;color:#fff;text-align:center}
