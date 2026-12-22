@@ -1938,8 +1938,7 @@ function renderPeopleEditor(main) {
     clear(formCard);
     var p = editing || {};
     formCard.appendChild(el('h3', { text: editing ? 'Edit ' + p.display_name : 'Add person' }));
-    var displayName = textField('Display name', p.display_name);
-    var sortName = textField('Sort name', p.sort_name);
+    var displayName = textField('Name (last name)', p.display_name);
     var type = selectField('Type', TYPES.map(function (t) { return [t, t]; }), p.type || 'Resident');
     var team = selectField('Team', [['', '(none)']].concat(TEAMS.map(function (t) { return [t, t]; }))
       .concat([['__other', 'Other (not listed)']]),
@@ -1949,7 +1948,7 @@ function renderPeopleEditor(main) {
     var start = textField('Start date', p.start_date, { type: 'date' });
     var end = textField('End date', p.end_date, { type: 'date' });
     var active = selectField('Active', [['true', 'Yes'], ['false', 'No']], p.active === false ? 'false' : 'true');
-    formCard.appendChild(el('div', { class: 'field-row' }, [displayName.wrap, sortName.wrap, type.wrap, team.wrap, teamRaw.wrap]));
+    formCard.appendChild(el('div', { class: 'field-row' }, [displayName.wrap, type.wrap, team.wrap, teamRaw.wrap]));
     formCard.appendChild(el('div', { class: 'field-row' }, [pgyStartFY.wrap, start.wrap, end.wrap, active.wrap]));
     function syncConditionalFields() {
       pgyStartFY.wrap.style.display = type.input.value === 'Resident' ? '' : 'none';
@@ -1962,7 +1961,7 @@ function renderPeopleEditor(main) {
       el('button', { type: 'button', onclick: function () {
         var payload = {
           display_name: displayName.input.value.trim(),
-          sort_name: sortName.input.value.trim() || displayName.input.value.trim(),
+          sort_name: displayName.input.value.trim(),
           type: type.input.value,
           team: (team.input.value && team.input.value !== '__other') ? team.input.value : null,
           team_raw: team.input.value === '__other'
@@ -1974,7 +1973,7 @@ function renderPeopleEditor(main) {
           end_date: end.input.value || null,
           active: active.input.value === 'true'
         };
-        if (!payload.display_name) { showMessage('Display name is required.', 'warning'); return; }
+        if (!payload.display_name) { showMessage('Name is required.', 'warning'); return; }
         if (payload.type === 'Resident' && (!payload.pgy_start_fy || payload.pgy_start_fy < 2020 || payload.pgy_start_fy > 2100)) {
           showMessage('Residents need a PGY1 fiscal year (e.g. 2028 for the class starting Jul 2027) so they move up each year.', 'warning'); return;
         }
