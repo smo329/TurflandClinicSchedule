@@ -126,12 +126,13 @@ summary{cursor:pointer;font-weight:700}
   .pl-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:10.5pt}
   .pl-table th{border:2px solid #000;background:#eee;font-size:15pt;padding:3px;text-align:center}
   .pl-day{border:2px solid #000;vertical-align:top;padding:0;height:1px}
-  .pl-day-inner{display:flex;flex-direction:column;height:100%}
+  .pl-day-inner{display:grid;grid-template-rows:1fr 1fr auto;height:100%}
+  .pl-half{display:flex;flex-direction:column}
   .pl-total{font-weight:700;padding:2px 4px}
-  .pl-teams{display:flex}
-  .pl-team-head{flex:1;text-align:center;font-weight:700;font-size:10pt;border-top:1px solid #999;border-bottom:1px solid #999;border-left:1px solid #999}
+  .pl-teams{display:grid;grid-template-columns:repeat(5,1fr)}
+  .pl-team-head{box-sizing:border-box;text-align:center;font-weight:700;font-size:10pt;border-top:1px solid #999;border-bottom:1px solid #999;border-left:1px solid #999}
   .pl-team-head:first-child{border-left:none}
-  .pl-team-names{flex:1;white-space:pre-line;padding:2px 3px 2px 7px;text-indent:-4px;min-height:52px;border-left:1px solid #ccc;font-size:9.5pt;line-height:1.3}
+  .pl-team-names{box-sizing:border-box;white-space:pre-line;padding:2px 3px 2px 7px;text-indent:-4px;min-height:52px;border-left:1px solid #ccc;font-size:9.5pt;line-height:1.3}
   .pl-team-names:first-child{border-left:none}
   .pl-label{display:block;font-weight:700;padding:3px 4px 0}
   .pl-names{display:block;white-space:pre-line;padding:0 4px 2px}
