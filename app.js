@@ -189,7 +189,14 @@ function collapseAbsenceDates(entries, weekStart) {
   return parts.join(', ');
 }
 function personName(id, raw) {
-  if (id && state.peopleById[id]) return state.peopleById[id].display_name;
+  if (id && state.peopleById[id]) {
+    var p = state.peopleById[id];
+    if (p.type === 'Resident') {
+      var label = pgyLabel(p);
+      if (/^PGY[0-9]$/.test(label)) return p.display_name + ' (' + label + ')';
+    }
+    return p.display_name;
+  }
   return raw || '(unknown)';
 }
 function sortPeople(a, b) {
@@ -558,16 +565,16 @@ function drawWeek(main, d) {
           if (countsInClinicTotal(person, status)) total++;
           if (isClinicStatus(status) && person.team && teamLists[person.team] &&
               ['Resident', 'Faculty', 'APP'].indexOf(person.type) !== -1) {
-            teamLists[person.team].push({ name: person.display_name, tag: person.type, sort: person });
+            teamLists[person.team].push({ name: personName(person.id), tag: person.type, sort: person });
           }
-          if (hasComponent(status, ['Preceptor'])) preceptors.push({ name: person.display_name, sort: person });
+          if (hasComponent(status, ['Preceptor'])) preceptors.push({ name: personName(person.id), sort: person });
           if (person.type === 'Social Work' && (isClinicStatus(status) || hasComponent(status, ['Social Work']) || status.category === 'clinic')) {
-            socialWork.push({ name: person.display_name, tag: status.name, sort: person });
+            socialWork.push({ name: personName(person.id), tag: status.name, sort: person });
           }
           if (person.type === 'PharmD' && (isClinicStatus(status) || hasComponent(status, ['Pharmacy', 'PharmD']) || status.category === 'clinic')) {
-            pharmacy.push({ name: person.display_name, tag: status.name, sort: person });
+            pharmacy.push({ name: personName(person.id), tag: status.name, sort: person });
           }
-          if (hasComponent(status, ['Inpatient'])) inpatient.push({ name: person.display_name, sort: person });
+          if (hasComponent(status, ['Inpatient'])) inpatient.push({ name: personName(person.id), sort: person });
           var excluded = hasComponent(status, ['Out', 'Admin', 'Holiday', 'HOLIDAY', 'Inpatient', 'Preceptor']);
           var pureClinic = isClinicStatus(status) && componentsOf(status).every(function (c) {
             return ['clinic', 'same day clinic'].indexOf(c.toLowerCase()) !== -1;
@@ -583,7 +590,7 @@ function drawWeek(main, d) {
                 ? ', With Resident' : '');
             }
             if (a.note) tag += ' ' + a.note;
-            specialty.push({ name: person.display_name, tag: tag, sort: person });
+            specialty.push({ name: personName(person.id), tag: tag, sort: person });
           }
         });
         function sorted(list) { return list.sort(function (x, y) { return sortPeople(x.sort, y.sort); }); }
