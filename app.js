@@ -321,13 +321,48 @@ function navItems() {
 }
 function renderNav() {
   var nav = $('main-nav'); clear(nav);
-  navItems().forEach(function (item) {
-    var b = el('button', {
+  function navBtn(item) {
+    return el('button', {
       type: 'button', class: 'nav-btn' + (state.view === item[0] ? ' active' : ''),
       'aria-current': state.view === item[0] ? 'page' : null,
       onclick: function () { state.view = item[0]; showMessage(''); renderNav(); renderView(); }
     }, [item[1]]);
-    nav.appendChild(b);
+  }
+  PUBLIC_VIEWS.forEach(function (item) { nav.appendChild(navBtn(item)); });
+  if (!isEditor()) return;
+  nav.appendChild(navBtn(['edit', 'Edit Week']));
+  // Everything else editor/admin lives in one dropdown
+  var tools = [['people', 'People'], ['people-editor', 'People Editor'],
+    ['rotations-editor', 'Rotation Blocks'], ['template', 'Master Template'],
+    ['changelog', 'Change Log'], ['account', 'Account']];
+  if (isAdmin()) tools.push(['admin', 'Manage Editors']);
+  var toolsActive = tools.some(function (t) { return t[0] === state.view; });
+  var wrap = el('span', { class: 'nav-menu-wrap' });
+  var menu = el('div', { class: 'nav-menu', role: 'menu' });
+  tools.forEach(function (item) {
+    menu.appendChild(el('button', {
+      type: 'button', role: 'menuitem',
+      class: 'nav-menu-item' + (state.view === item[0] ? ' active' : ''),
+      onclick: function () {
+        state.view = item[0]; showMessage(''); renderNav(); renderView();
+      }
+    }, [item[1]]));
+  });
+  var toggle = el('button', {
+    type: 'button', class: 'nav-btn' + (toolsActive ? ' active' : ''),
+    'aria-haspopup': 'true', 'aria-expanded': 'false',
+    onclick: function (ev) {
+      ev.stopPropagation();
+      var open = wrap.classList.toggle('open');
+      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+  }, ['Editor Tools ▾']);
+  wrap.appendChild(toggle);
+  wrap.appendChild(menu);
+  nav.appendChild(wrap);
+  document.addEventListener('click', function closeMenu() {
+    wrap.classList.remove('open');
+    document.removeEventListener('click', closeMenu);
   });
 }
 function loadingInto(main, text) { clear(main); main.appendChild(el('p', { class: 'loading', text: text || 'Loading…' })); }
