@@ -543,8 +543,16 @@ function drawWeek(main, d) {
   for (var di = 0; di < 5; di++) {
     (function (di) {
       var date = addDaysISO(d.weekStart, di);
-      var card = el('section', { class: 'day-card', 'aria-label': DAY_NAMES[di] + ' ' + fmtDate(date) });
-      card.appendChild(el('h3', { text: DAY_NAMES[di] + ' · ' + fmtDate(date) }));
+      var isToday = date === todayISO();
+      var card = el('section', { class: 'day-card' + (isToday ? ' day-expanded' : ' day-collapsed'),
+        'aria-label': DAY_NAMES[di] + ' ' + fmtDate(date) });
+      var dayHead = el('h3', { text: DAY_NAMES[di] + ' · ' + fmtDate(date) +
+        (isToday ? ' (today)' : '') });
+      dayHead.addEventListener('click', function () {
+        card.classList.toggle('day-collapsed');
+        card.classList.toggle('day-expanded');
+      });
+      card.appendChild(dayHead);
       ['AM', 'PM'].forEach(function (half) {
         var rows = d.assignments.filter(function (a) { return a.date === date && a.half === half; });
         var total = 0;

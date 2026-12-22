@@ -312,3 +312,10 @@ button.outages-side{border:0;cursor:pointer;font:inherit}
 .side-drawer-close{margin-bottom:10px}
 @media print{.side-drawer{display:none!important}}
 .side-drawer-close{position:sticky;top:0;z-index:5}
+@media (max-width:700px){
+  .outages-side{display:block;padding:10px 6px;font-size:.82rem}
+  .day-card h3{cursor:pointer}
+  .day-card.day-collapsed > *:not(h3){display:none}
+  .day-card.day-collapsed h3::after{content:'  ▸ tap to expand';font-size:.78rem;color:var(--muted);font-weight:600}
+  .day-card.day-expanded h3::after{content:'  ▾';font-size:.85rem;color:var(--muted)}
+}
