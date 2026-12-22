@@ -164,3 +164,9 @@ summary{cursor:pointer;font-weight:700}
 .print-only{display:none}
 .print-portrait-table{display:none}
 .print-landscape-sheet{display:none}
+
+.ratio-card{padding:8px 12px;margin-bottom:12px}
+.ratio-table td,.ratio-table th{text-align:center;padding:3px 6px}
+.ratio-table .ratio-label{text-align:left;font-weight:700;white-space:nowrap}
+.ratio-ok{background:#cdeeb0}
+.ratio-bad{background:#ffc9c9;font-weight:700}

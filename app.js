@@ -1258,6 +1258,55 @@ function drawEditWeek(main, d) {
   main.appendChild(el('h2', { text: 'Edit Week' }));
   main.appendChild(weekToolbar(d.weekStart, function (w) { state.editWeekStart = w; storeWeek('turfland-edit-week', w); renderEditWeek(main); }));
   main.appendChild(statusLine);
+  // Resident:preceptor ratio bar (target 3:1), updates as cells change
+  var ratioWrap = el('div', { class: 'card ratio-card' });
+  main.appendChild(ratioWrap);
+  function drawRatio() {
+    clear(ratioWrap);
+    var table = el('table', { class: 'ratio-table', 'aria-label': 'Resident to preceptor ratio' });
+    var head = el('tr', null, [el('th', { text: '' })]);
+    for (var di = 0; di < 5; di++) {
+      var th = el('th', { text: DAY_NAMES[di] + ' ' + fmtShort(addDaysISO(d.weekStart, di)) });
+      th.colSpan = 2; head.appendChild(th);
+    }
+    table.appendChild(head);
+    var sub = el('tr', null, [el('th', { text: '' })]);
+    for (var di2 = 0; di2 < 10; di2++) sub.appendChild(el('th', { text: di2 % 2 ? 'PM' : 'AM' }));
+    table.appendChild(sub);
+    var counts = [];
+    for (var di3 = 0; di3 < 5; di3++) {
+      ['AM', 'PM'].forEach(function (half) {
+        var date = addDaysISO(d.weekStart, di3);
+        var residents = 0, preceptors = 0;
+        state.people.forEach(function (person) {
+          var a = map[person.id + '|' + date + '|' + half];
+          if (!a) return;
+          var st = state.statusById[a.status_id];
+          if (!st) return;
+          if (person.type === 'Resident' && isClinicStatus(st)) residents++;
+          if (hasComponent(st, ['Preceptor'])) preceptors++;
+        });
+        counts.push({ residents: residents, preceptors: preceptors });
+      });
+    }
+    var totRow = el('tr', null, [el('td', { class: 'ratio-label', text: 'Total Residents' })]);
+    counts.forEach(function (c) { totRow.appendChild(el('td', { text: String(c.residents) })); });
+    table.appendChild(totRow);
+    var ratioRow = el('tr', null, [el('td', { class: 'ratio-label', text: 'Resident:Preceptor Ratio' })]);
+    counts.forEach(function (c) {
+      var text, cls;
+      if (!c.preceptors) { text = c.residents ? 'No Preceptors' : '—'; cls = c.residents ? 'ratio-bad' : ''; }
+      else {
+        var r = c.residents / c.preceptors;
+        text = String(Math.round(r * 100) / 100);
+        cls = r > 3 ? 'ratio-bad' : 'ratio-ok';
+      }
+      ratioRow.appendChild(el('td', { class: cls, text: text }));
+    });
+    table.appendChild(ratioRow);
+    ratioWrap.appendChild(el('div', { class: 'table-wrap' }, [table]));
+  }
+  drawRatio();
 
   // Auto-rule suggestions (fill blanks only, never overwrite)
   var outStatus = state.statuses.filter(function (s) { return s.name === 'Out'; })[0];
@@ -1377,6 +1426,7 @@ function drawEditWeek(main, d) {
                 statusLine.textContent = 'Saved ' + person.display_name + ' ' + DAY_NAMES[di2] + ' ' + half + '.';
                 if (sel.value) map[person.id + '|' + date + '|' + half] = { person_id: person.id, date: date, half: half, status_id: sel.value };
                 else delete map[person.id + '|' + date + '|' + half];
+                drawRatio();
                 if (absenceChange) {
                   // Refresh so the Absence Coverage Notes list below picks up
                   // the new/removed absence without a manual reload.
