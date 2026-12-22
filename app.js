@@ -479,19 +479,45 @@ function derivedAbsences(d) {
   return byPerson;
 }
 function coverageSelect(currentText, ariaLabel) {
+  // Multi-person coverage picker: add people one at a time, each shown as its
+  // own chip. .value reads/writes the comma-joined storage text.
+  var wrap = el('div', { class: 'coverage-picker' });
+  var chips = el('div', { class: 'coverage-chips' });
   var sel = el('select', { 'aria-label': ariaLabel });
-  sel.appendChild(el('option', { value: '', text: '— none —' }));
-  var names = {};
+  sel.appendChild(el('option', { value: '', text: '+ Add coverage…' }));
   state.people.filter(function (p) { return p.active !== false; }).forEach(function (p) {
-    names[p.display_name] = true;
-    sel.appendChild(el('option', { value: p.display_name, text: p.display_name,
-      selected: p.display_name === currentText }));
+    sel.appendChild(el('option', { value: p.display_name, text: p.display_name }));
   });
-  if (currentText && !names[currentText]) {
-    sel.appendChild(el('option', { value: currentText, text: currentText, selected: true }));
+  var selected = (currentText || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+  function draw() {
+    clear(chips);
+    selected.forEach(function (name) {
+      var chip = el('span', { class: 'coverage-chip', text: name + ' ' });
+      chip.appendChild(el('button', { type: 'button', class: 'chip-x', text: '×',
+        'aria-label': 'Remove ' + name + ' from coverage',
+        onclick: function () {
+          selected = selected.filter(function (x) { return x !== name; });
+          draw();
+        } }));
+      chips.appendChild(chip);
+    });
   }
-  sel.value = currentText || '';
-  return sel;
+  sel.addEventListener('change', function () {
+    if (sel.value && selected.indexOf(sel.value) === -1) selected.push(sel.value);
+    sel.value = '';
+    draw();
+  });
+  draw();
+  wrap.appendChild(chips);
+  wrap.appendChild(sel);
+  Object.defineProperty(wrap, 'value', {
+    get: function () { return selected.join(', '); },
+    set: function (v) {
+      selected = (v || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+      draw();
+    }
+  });
+  return wrap;
 }
 function absencesPanel(d) {
   var card = el('section', { class: 'card' });
@@ -555,7 +581,13 @@ function absencesPanel(d) {
         el('td', null, [noteInput]), el('td', null, [covSel, ' ', saveBtn])
       ]));
     } else {
-      table.appendChild(el('tr', null, [r.name, r.dates, r.note, r.coverage].map(function (v) { return el('td', { text: v || '' }); })));
+      var covCell = el('td');
+      (r.coverage || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean)
+        .forEach(function (name) { covCell.appendChild(el('div', { text: name })); });
+      table.appendChild(el('tr', null, [
+        el('td', { text: r.name }), el('td', { text: r.dates }),
+        el('td', { text: r.note || '' }), covCell
+      ]));
     }
   });
   card.appendChild(el('div', { class: 'table-wrap' }, [table]));

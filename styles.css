@@ -123,3 +123,7 @@ summary{cursor:pointer;font-weight:700}
 .team-bg-Purple{background:#ddc8f5}
 .block-cell{width:100%;min-width:110px;border:1px solid transparent;background:transparent;padding:4px}
 .block-cell:hover,.block-cell:focus{border-color:var(--border);background:#fff}
+
+.coverage-chips{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:4px}
+.coverage-chip{background:#e3edf7;border:1px solid var(--border);border-radius:999px;padding:1px 8px;font-size:.85rem}
+.chip-x{border:none;background:none;cursor:pointer;font-size:1rem;line-height:1;padding:0 0 0 2px;color:#555}
