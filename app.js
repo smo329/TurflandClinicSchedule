@@ -2551,6 +2551,181 @@ function renderTemplate(main) {
     stampCard.appendChild(stampMsg);
     main.appendChild(stampCard);
 
+    // Rotation block templates (FM1, FM2, Peds, ...)
+    var rotCard = el('section', { class: 'card' });
+    rotCard.appendChild(el('h3', { text: 'Rotation block templates' }));
+    rotCard.appendChild(el('p', { class: 'muted small',
+      text: 'A standard week for a rotation (FM1, FM2, Peds…). Set the pattern once, then apply it to a resident for a block or date range. Known rules are pre-filled: Peds = Pediatrics Thu AM, Prenatal = Tue AM.' }));
+    var rotBody = el('div');
+    rotCard.appendChild(rotBody);
+    main.appendChild(rotCard);
+    function loadRotationTemplates() {
+      Promise.all([
+        sb.from('rotation_templates').select('*').order('name').limit(200),
+        sb.from('rotation_template_cells').select('*').limit(2000),
+        sb.from('rotation_blocks').select('*').order('start_date').limit(200)
+      ]).then(function (res) {
+        res.forEach(function (r) { if (r.error) throw r.error; });
+        var templates = res[0].data || [], cells = res[1].data || [], blocks = res[2].data || [];
+        clear(rotBody);
+        if (!state.rotTemplateId && templates.length) state.rotTemplateId = templates[0].id;
+        var tSel = el('select', { 'aria-label': 'Rotation template' });
+        templates.forEach(function (t) {
+          tSel.appendChild(el('option', { value: t.id, text: t.name }));
+        });
+        tSel.value = state.rotTemplateId || '';
+        tSel.addEventListener('change', function () {
+          state.rotTemplateId = tSel.value; loadRotationTemplates();
+        });
+        var newName = el('input', { type: 'text', placeholder: 'New template name (e.g. FM1)',
+          'aria-label': 'New template name' });
+        rotBody.appendChild(el('div', { class: 'toolbar' }, [tSel, newName,
+          el('button', { type: 'button', class: 'secondary', text: 'Add template', onclick: function () {
+            var name = newName.value.trim();
+            if (!name) return;
+            sb.from('rotation_templates').insert({ name: name }).select('*').single()
+              .then(function (r) {
+                if (r.error) throw r.error;
+                state.rotTemplateId = r.data.id;
+                showMessage('Template "' + name + '" created.', 'ok');
+                loadRotationTemplates();
+              }).catch(function (e) { showMessage('Create failed: ' + errText(e), 'error'); });
+          } }),
+          el('button', { type: 'button', class: 'danger', text: 'Delete template', onclick: function () {
+            var t = templates.filter(function (x) { return x.id === tSel.value; })[0];
+            if (!t || !window.confirm('Delete template "' + t.name + '"?')) return;
+            sb.from('rotation_templates').delete().eq('id', t.id).then(function (r) {
+              if (r.error) throw r.error;
+              state.rotTemplateId = null;
+              showMessage('Template deleted.', 'ok');
+              loadRotationTemplates();
+            }).catch(function (e) { showMessage('Delete failed: ' + errText(e), 'error'); });
+          } })
+        ]));
+        var cellMap = {};
+        cells.forEach(function (c) {
+          if (c.template_id === tSel.value) cellMap[c.weekday + '|' + c.half] = c.status_id;
+        });
+        var grid = el('table', { 'aria-label': 'Rotation template pattern' });
+        var head = el('tr', null, [el('th', { text: 'Pattern' })]);
+        for (var di = 0; di < 5; di++) ['AM', 'PM'].forEach(function (half) {
+          head.appendChild(el('th', { text: DAY_NAMES[di] + ' ' + half }));
+        });
+        grid.appendChild(head);
+        var row = el('tr', null, [el('td', { text: (templates.filter(function (t) {
+          return t.id === tSel.value; })[0] || {}).name || '' })]);
+        for (var wd = 1; wd <= 5; wd++) ['AM', 'PM'].forEach(function (half) {
+          var sel = statusSelect(cellMap[wd + '|' + half] || '',
+            'Template ' + DAY_NAMES[wd - 1] + ' ' + half, null);
+          sel.addEventListener('change', function () {
+            if (!sel.value) {
+              delete cellMap[wd + '|' + half];
+              sb.from('rotation_template_cells').delete()
+                .eq('template_id', tSel.value).eq('weekday', wd).eq('half', half)
+                .then(function (r) { if (r.error) throw r.error; })
+                .catch(function (e) { showMessage('Save failed: ' + errText(e), 'error'); });
+            } else {
+              cellMap[wd + '|' + half] = sel.value;
+              sb.from('rotation_template_cells').upsert({
+                template_id: tSel.value, weekday: wd, half: half, status_id: sel.value
+              }, { onConflict: 'template_id,weekday,half' })
+                .then(function (r) { if (r.error) throw r.error; sel.classList.add('cell-saved'); })
+                .catch(function (e) { showMessage('Save failed: ' + errText(e), 'error'); });
+            }
+          });
+          row.appendChild(el('td', null, [sel]));
+        });
+        grid.appendChild(row);
+        rotBody.appendChild(el('div', { class: 'edit-grid-wrap' }, [grid]));
+
+        // Apply to resident + block/range
+        var residentSel = el('select', { 'aria-label': 'Resident' });
+        state.people.filter(function (p) { return p.type === 'Resident' && p.active !== false; })
+          .sort(sortPeople).forEach(function (p) {
+            residentSel.appendChild(el('option', { value: p.id, text: p.display_name }));
+          });
+        var blockSel = el('select', { 'aria-label': 'Block' });
+        blockSel.appendChild(el('option', { value: '', text: '— or use dates below —' }));
+        blocks.forEach(function (b) {
+          blockSel.appendChild(el('option', { value: b.id,
+            text: (b.label || 'Block') + ' · ' + fmtShort(b.start_date) + '–' + fmtShort(b.end_date) }));
+        });
+        var fromD = el('input', { type: 'date', 'aria-label': 'Apply from' });
+        var toD = el('input', { type: 'date', 'aria-label': 'Apply through' });
+        var applyMode = el('select', { 'aria-label': 'Apply mode' }, [
+          el('option', { value: 'blanks', text: 'Fill blank cells only' }),
+          el('option', { value: 'overwrite', text: 'Overwrite existing (keeps Out/Holiday)' }),
+          el('option', { value: 'overwrite-all', text: 'Overwrite everything' })
+        ]);
+        var applyMsg = el('p', { class: 'small', 'aria-live': 'polite' });
+        var applyBtn = el('button', { type: 'button', text: 'Apply template', onclick: function () {
+          var block = blocks.filter(function (b) { return b.id === blockSel.value; })[0];
+          var start = block ? block.start_date : fromD.value;
+          var end = block ? block.end_date : toD.value;
+          if (!start || !end || end < start) { applyMsg.textContent = 'Pick a block or a date range.'; return; }
+          if (!Object.keys(cellMap).length) { applyMsg.textContent = 'This template has no pattern cells yet.'; return; }
+          applyBtn.disabled = true; applyMsg.textContent = 'Checking existing schedule…';
+          fetchAssignments(start, end, residentSel.value).then(function (rows) {
+            var existing = {};
+            rows.forEach(function (a) { existing[a.date + '|' + a.half] = a.status_id; });
+            var jobs = [];
+            for (var cur = start; cur <= end; cur = addDaysISO(cur, 1)) {
+              var dow = parseISO(cur).getDay();
+              if (dow < 1 || dow > 5) continue;
+              ['AM', 'PM'].forEach(function (half) {
+                var statusId = cellMap[dow + '|' + half];
+                if (!statusId) return;
+                var curId = existing[cur + '|' + half];
+                if (curId === statusId) return;
+                if (curId && applyMode.value === 'blanks') return;
+                if (curId && applyMode.value === 'overwrite') {
+                  var cs = state.statusById[curId];
+                  if (cs && hasComponent(cs, ['Out', 'Holiday'])) return;
+                }
+                jobs.push({ person_id: residentSel.value, date: cur, half: half,
+                  status_id: statusId, source: 'rotation-template',
+                  updated_by: state.user ? state.user.id : null,
+                  updated_at: new Date().toISOString() });
+              });
+            }
+            if (!jobs.length) {
+              applyBtn.disabled = false;
+              applyMsg.textContent = 'Nothing to apply — already matches.';
+              return null;
+            }
+            if (!window.confirm('Apply ' + jobs.length + ' cell(s) to ' +
+                personName(residentSel.value) + ', ' + fmtDate(start) + '–' + fmtDate(end) + '?')) {
+              applyBtn.disabled = false; applyMsg.textContent = ''; return null;
+            }
+            return sb.from('assignments').upsert(jobs,
+              { onConflict: 'person_id,date,half' }).then(function (r) {
+              if (r.error) throw r.error;
+              applyBtn.disabled = false;
+              applyMsg.textContent = 'Applied ' + jobs.length + ' cell(s).';
+              showMessage('Rotation template applied.', 'ok');
+            });
+          }).catch(function (e) {
+            applyBtn.disabled = false;
+            applyMsg.textContent = 'Apply failed: ' + errText(e);
+          });
+        } });
+        rotBody.appendChild(el('div', { class: 'field-row' }, [
+          el('div', { class: 'field' }, [el('label', { text: 'Resident' }), residentSel]),
+          el('div', { class: 'field' }, [el('label', { text: 'Block' }), blockSel]),
+          el('div', { class: 'field' }, [el('label', { text: 'From' }), fromD]),
+          el('div', { class: 'field' }, [el('label', { text: 'Through' }), toD]),
+          el('div', { class: 'field' }, [el('label', { text: 'Mode' }), applyMode])
+        ]));
+        rotBody.appendChild(el('div', { class: 'toolbar' }, [applyBtn]));
+        rotBody.appendChild(applyMsg);
+      }).catch(function (e) {
+        clear(rotBody);
+        rotBody.appendChild(el('p', { class: 'error-text', text: 'Could not load rotation templates: ' + errText(e) }));
+      });
+    }
+    loadRotationTemplates();
+
+
     // Template grid
     var statusLine = el('p', { class: 'small', 'aria-live': 'polite' });
     main.appendChild(statusLine);
