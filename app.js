@@ -2688,13 +2688,66 @@ function renderTemplate(main) {
                   updated_at: new Date().toISOString() });
               });
             }
+            // Date-based rules: FM3 last-Friday-off + HS Call Monday-off
+            var templateName = (templates.filter(function (t) {
+              return t.id === tSel.value; })[0] || {}).name || '';
+            var outStatus = state.statuses.filter(function (x) { return x.name === 'Out'; })[0];
+            function addOffDay(dateISO, why) {
+              ['AM', 'PM'].forEach(function (half) {
+                var curId = existing[dateISO + '|' + half];
+                if (curId === outStatus.id) return;
+                if (curId && applyMode.value === 'blanks') return;
+                jobs = jobs.filter(function (j) {
+                  return !(j.date === dateISO && j.half === half);
+                });
+                jobs.push({ person_id: residentSel.value, date: dateISO, half: half,
+                  status_id: outStatus.id, source: 'rule:' + why,
+                  updated_by: state.user ? state.user.id : null,
+                  updated_at: new Date().toISOString() });
+              });
+            }
+            var ruleNotes = [];
+            if (/^fm3$/i.test(templateName.trim()) && block) {
+              var sortedBlocks = blocks.slice().sort(function (a, b) {
+                return a.start_date < b.start_date ? -1 : 1;
+              });
+              var isLastBlock = sortedBlocks[sortedBlocks.length - 1].id === block.id;
+              var endDow = parseISO(block.end_date).getDay();
+              if (isLastBlock) {
+                if (endDow !== 5) {
+                  var monday = addDaysISO(block.end_date, (8 - endDow) % 7 || 7);
+                  addOffDay(monday, 'fm3-last-block-monday');
+                  ruleNotes.push('FM3 last block: Mon ' + fmtShort(monday) + ' off');
+                }
+              } else {
+                var friday = addDaysISO(block.end_date, -((endDow + 2) % 7));
+                addOffDay(friday, 'fm3-last-friday');
+                ruleNotes.push('FM3: Fri ' + fmtShort(friday) + ' off');
+              }
+            }
+            return sb.from('call_schedule').select('*')
+              .eq('kind', 'HS Call').eq('person_id', residentSel.value)
+              .gte('date', addDaysISO(start, -7)).lte('date', end).limit(200)
+              .then(function (cr) {
+                if (cr.error) throw cr.error;
+                (cr.data || []).forEach(function (c) {
+                  var dow = parseISO(c.date).getDay();
+                  var monday = addDaysISO(c.date, (8 - dow) % 7 || 7);
+                  if (monday < start || monday > addDaysISO(end, 7)) return;
+                  addOffDay(monday, 'post-hs-call');
+                  ruleNotes.push('Post-HS-call: Mon ' + fmtShort(monday) + ' off');
+                });
+                return finishApply(jobs, ruleNotes);
+              });
+            function finishApply(jobs, ruleNotes) {
             if (!jobs.length) {
               applyBtn.disabled = false;
               applyMsg.textContent = 'Nothing to apply — already matches.';
               return null;
             }
             if (!window.confirm('Apply ' + jobs.length + ' cell(s) to ' +
-                personName(residentSel.value) + ', ' + fmtDate(start) + '–' + fmtDate(end) + '?')) {
+                personName(residentSel.value) + ', ' + fmtDate(start) + '–' + fmtDate(end) + '?' +
+                (ruleNotes.length ? '\n\nRules included:\n• ' + ruleNotes.join('\n• ') : ''))) {
               applyBtn.disabled = false; applyMsg.textContent = ''; return null;
             }
             return sb.from('assignments').upsert(jobs,
@@ -2704,6 +2757,7 @@ function renderTemplate(main) {
               applyMsg.textContent = 'Applied ' + jobs.length + ' cell(s).';
               showMessage('Rotation template applied.', 'ok');
             });
+            }
           }).catch(function (e) {
             applyBtn.disabled = false;
             applyMsg.textContent = 'Apply failed: ' + errText(e);
