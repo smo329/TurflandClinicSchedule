@@ -59,11 +59,16 @@ var state = {
   statuses: [], statusById: {},
   settings: {},
   user: null, profile: null,
-  weekStart: mondayOfISO(todayISO()),
-  editWeekStart: mondayOfISO(todayISO()),
+  weekStart: storedWeek('turfland-week') || mondayOfISO(todayISO()),
+  editWeekStart: storedWeek('turfland-edit-week') || storedWeek('turfland-week') || mondayOfISO(todayISO()),
   dismissedSuggestions: {},
   cacheLoaded: false
 };
+function storedWeek(key) {
+  try { var v = window.localStorage.getItem(key); return /^\d{4}-\d{2}-\d{2}$/.test(v || '') ? mondayOfISO(v) : null; }
+  catch (e) { return null; }
+}
+function storeWeek(key, val) { try { window.localStorage.setItem(key, val); } catch (e) {} }
 var TEAMS = ['Pink', 'Green', 'Red', 'Blue', 'Purple'];
 var TYPES = ['Resident', 'Faculty', 'APP', 'Social Work', 'PharmD', 'Other'];
 var OUTAGES_FALLBACK = 'https://bit.ly/dfcmCoverageFY27';
@@ -347,7 +352,7 @@ function renderWeek(main) {
 function drawWeek(main, d) {
   clear(main);
   var map = assignmentMap(d.assignments);
-  main.appendChild(weekToolbar(d.weekStart, function (w) { state.weekStart = w; renderWeek(main); }, [
+  main.appendChild(weekToolbar(d.weekStart, function (w) { state.weekStart = w; storeWeek('turfland-week', w); renderWeek(main); }, [
     el('span', { class: 'spacer' }),
     el('button', { type: 'button', class: 'secondary', onclick: function () { printWeek('landscape'); } }, ['Print 11×17 landscape']),
     el('button', { type: 'button', class: 'secondary', onclick: function () { printWeek('portrait'); } }, ['Print letter portrait'])
@@ -991,7 +996,7 @@ function renderEditWeek(main) {
   var weekStart = state.editWeekStart;
   var weekEnd = addDaysISO(weekStart, 4);
   loadingInto(main, 'Loading editor…');
-  Promise.all([
+  return Promise.all([
     fetchAssignments(weekStart, weekEnd),
     sb.from('week_notes').select('*').eq('week_start', weekStart).maybeSingle(),
     sb.from('coverage_notes').select('*').eq('week_start', weekStart).limit(500),
@@ -1012,7 +1017,7 @@ function drawEditWeek(main, d) {
   var map = assignmentMap(d.assignments);
   var statusLine = el('p', { class: 'small', 'aria-live': 'polite', text: '' });
   main.appendChild(el('h2', { text: 'Edit Week' }));
-  main.appendChild(weekToolbar(d.weekStart, function (w) { state.editWeekStart = w; renderEditWeek(main); }));
+  main.appendChild(weekToolbar(d.weekStart, function (w) { state.editWeekStart = w; storeWeek('turfland-edit-week', w); renderEditWeek(main); }));
   main.appendChild(statusLine);
 
   // Auto-rule suggestions (fill blanks only, never overwrite)
@@ -1121,6 +1126,10 @@ function drawEditWeek(main, d) {
             var sel = statusSelect(existing ? existing.status_id : '',
               person.display_name + ' ' + DAY_NAMES[di2] + ' ' + half + ' status', person);
             sel.addEventListener('change', function () {
+              var prev = map[person.id + '|' + date + '|' + half];
+              var prevStatus = prev ? state.statusById[prev.status_id] : null;
+              var newStatus = sel.value ? state.statusById[sel.value] : null;
+              var absenceChange = isAbsenceStatus(prevStatus) || isAbsenceStatus(newStatus);
               sel.disabled = true;
               statusLine.textContent = 'Saving ' + person.display_name + ' ' + DAY_NAMES[di2] + ' ' + half + '…';
               upsertAssignment(person.id, date, half, sel.value || null, 'editor').then(function () {
@@ -1129,6 +1138,12 @@ function drawEditWeek(main, d) {
                 statusLine.textContent = 'Saved ' + person.display_name + ' ' + DAY_NAMES[di2] + ' ' + half + '.';
                 if (sel.value) map[person.id + '|' + date + '|' + half] = { person_id: person.id, date: date, half: half, status_id: sel.value };
                 else delete map[person.id + '|' + date + '|' + half];
+                if (absenceChange) {
+                  // Refresh so the Absence Coverage Notes list below picks up
+                  // the new/removed absence without a manual reload.
+                  var y = window.scrollY;
+                  renderEditWeek(main).then(function () { window.scrollTo(0, y); });
+                }
               }).catch(function (e) {
                 sel.disabled = false;
                 sel.classList.add('cell-error');
