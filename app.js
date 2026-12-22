@@ -117,13 +117,13 @@ function isAbsenceStatus(status) {
   // and must not create or extend an absence row (Skyler, Dec 22, 2026).
   return hasComponent(status, ['Out']);
 }
-var ABSENCE_NOTES = ['Holidays', 'Out- CME', 'Out- Vacation Leave', 'Out- Funeral Leave', 'Out- Bonus Day'];
+var ABSENCE_NOTES = ['Holiday', 'Out- CME', 'Out- Vacation Leave', 'Out- Funeral Leave', 'Out- Bonus Day'];
 function absenceNoteSelect(current, label) {
   var sel = el('select', { 'aria-label': label });
   sel.appendChild(el('option', { value: '', text: '— Select note —' }));
   var opts = ABSENCE_NOTES.slice();
   var cur = (current || '').trim();
-  if (/^holidays?$/i.test(cur)) cur = 'Holidays';
+  if (/^holidays?$/i.test(cur)) cur = 'Holiday';
   if (cur && opts.indexOf(cur) === -1) opts.push(cur); // keep legacy note selectable
   opts.forEach(function (o) { sel.appendChild(el('option', { value: o, text: o })); });
   sel.value = cur;
@@ -740,7 +740,7 @@ function absencesPanel(d) {
       person_id: pid,
       name: info.person ? info.person.display_name : '(unknown)',
       dates: collapseAbsenceDates(info.entries, d.weekStart) || cov.dates_text,
-      note: (/^holidays?$/i.test((cov.note_override || '').trim()) ? 'Holidays' : cov.note_override) || absenceReason(info.statuses),
+      note: (/^holidays?$/i.test((cov.note_override || '').trim()) ? 'Holiday' : cov.note_override) || absenceReason(info.statuses),
       note_override: cov.note_override || '',
       coverage: cov.coverage_text || '',
       sort: info.person
