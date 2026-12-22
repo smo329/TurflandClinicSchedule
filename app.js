@@ -54,7 +54,12 @@ var configReady = cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY &&
   String(cfg.SUPABASE_URL).indexOf('TODO') !== 0 && String(cfg.SUPABASE_ANON_KEY).indexOf('TODO') !== 0;
 var sb = null;
 var state = {
-  view: 'week',
+  view: (function () {
+    try {
+      var v = new URLSearchParams(window.location.search).get('view');
+      return ['week', 'blocks', 'provider', 'coverage', 'people'].indexOf(v) !== -1 ? v : 'week';
+    } catch (e) { return 'week'; }
+  })(),
   people: [], peopleById: {},
   statuses: [], statusById: {},
   settings: {},
@@ -590,9 +595,9 @@ function drawWeek(main, d) {
   qr.appendChild(el('div', null, [
     el('div', { text: "Scan the QR for this week's Outages and Coverage" }),
     el('div', { text: 'Or' }),
-    el('div', { text: outagesUrl() })
+    el('div', { text: 'turfland-clinic-schedule.pages.dev/?view=coverage' })
   ]));
-  qr.appendChild(el('img', { src: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAXIAAAFyAQAAAADAX2ykAAACd0lEQVR4nO2bQYrjMBBFX40NvVQgB8hRlJv1meYG1lFygIF4GZD5s5BkJ909Qzc4JoaqhQP2W3z4lEpVUkz8JNKvH+HgvPPOO++8887/i7caPSTrsTOT2Xm0+jAzs/OGepxfi+/LTxwAxiPAZEAnQMDYZQBsGz3OP4cfa4ba+xVgnJMYKIm9rR7nn8SnUwZChnToPjdPL6/f+YfoP76IAyIZCKZPX19Ov/P/j+ZgEDAC6fCnvDPoZFDK8FZ6nH8Kn8zM7ADEy5uI107EKwBT2T5vq8f5lfiSqx/rbDrdTIyT1cTeTo/z6/JI0pyrnTSEDPEKGkJGmj9IkoZX0+/89/ggSbq1ZThk7P3SU9dsZey8qR7n1+Fr/hIyGqCmbolShFvqev7ukefevJAfrFWui/Tywf3dKz8ZjD11dDXPN+K1E4xv+sg/W4/zq/Dz/mrZWtWp1bI+E6Xy8PzdG9/81f2uuUaQqCcNvn/eKd/qapDKJnoAynbrznh5/d0pf28jtKnV0v+Wh+fvXvnZ35rEtUlqy3WJuQi7v3vj2/nCeMwGfSaW3VU937f4+1AAbaPH+XX5h/U5zLV27n9V5htef3fKP6zPdGqTyhqFKTXZ/d0hfz+/und67n8Xk93fHfLzWT4AXVayLlt5F24G4zEDXWuKX02/89/iY5k6z/frgkS89Cw12c5b6nF+Zb7dnyz36+LFrJiczNpgelM9zq/Df3W/DqWTIB2u9WJ0OnTeH+2T/+Rvsi4TL4bixVAqpXky93fXfBtdaQi39v+FINl7OxjeWI/z6/Dt/kaJ1v/OhpaDh+USh/dHO+PN/9/tvPPOO++885vzfwGvJeIgIxACkQAAAABJRU5ErkJggg==', alt: 'QR code for outages and coverage' }));
+  qr.appendChild(el('img', { src: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAZoAAAGaAQAAAAAefbjOAAAC4ElEQVR4nO2cS46bQBCGvwpIs2xukKO0bzbKzeAoPkAkWFpq9GfR3cDY2UxmhB0oFpZ5fFK3VKr66wEmPn0MPz7PgEMOOeSQQw45dEzIytECzGaXqcUuk5lZNxtM9YHLU5bn0I4QkiSiJGlsJI0gKeUb0tiIODbaPNe/+J4c+g5oKg7ArGtUfASzmf1MqAeqB3nO8hzaDWofL80mSK2G7jdiMh4S1Bffk0Nfgf5iEQBThxHACOnxkRffk0PfAQVJPUCUBDSSrm9ST5NdhKT0vOU5tDc0mJlZB5AlBOXn/booCjN71vIc2jtqbJVCSIgJINyMocPEnZR48T059BWoZp8jAI3Uh7T8U05GN3fl2efRoVp2qMWGfK0P1UqiErlG0QNejzg+VCyiB2pxqmpMaAShCE3ievfF9+TQV6ClZpmyZ8i20YdErlT2QC5cZrNwizg6tPURfb7SVFmxmkVI9dQt4ujQUn5qElHAcKk1S6aWnHDEa0s53Xl5Du0ObaJGVQppk1zU0OE64jTQ1iIIqWqGkGqRMpROl3rPPk8BFYsoKcWqIousyPWIRUK4jjg+tBmDqCWpEitWebn6CLeI40ObCtXGHyzxo3S6lqzDo8bhoa2PyKJSyulmCSdAURm4sjwbNNib9CsPVr6JoZstB5Ghq47imctzaBdocQXFR2yqUeuRA8boOuIM0Md6RJGXLH1OluZGST3cIk4FhZsRx9mII9iF2dSHmxXJ+fTlObQHtFaxVaYraWQAGrpRxJF8ShRY7PddnkNPgkqTK0hE3QxCwt7HubzBkwcnvK9xCmibZObJqfVWWMZmRu9rnAa6f6erDk0tqQd8mM92izg6tJ2zjB+aXKWovXoQn484KZRfAm4hXs3sMpmVPpjriHNCUcuLnl0jhg5gMltn7v6/PTn0meNOR6zzEfej2a4jzgHd5xr1p4zfrv1QrV8QcIs4MmT+ZTKHHHLIIYcccugfoT/5SbkADs3lSgAAAABJRU5ErkJggg==', alt: 'QR code for outages and coverage' }));
   lt.appendChild(qr);
   main.appendChild(lt);
   main.appendChild(el('a', { class: 'outages-side', href: outagesUrl(), target: '_blank', rel: 'noopener' }, ['Outages / coverage ↗']));
