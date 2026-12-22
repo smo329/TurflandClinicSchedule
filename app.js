@@ -894,7 +894,7 @@ var RESIDENT_STATUSES = ['Clinic', 'Admin', 'Out', 'Polk Dalton', 'Same Day Clin
   'Holiday', 'Called In', 'FAO'];
 // "With Resident" is auto-derived in the week view (a resident in the same
 // specialty clinic that half-day), so it is not a pickable faculty status.
-var FACULTY_STATUSES = ['Clinic', 'Preceptor', 'Admin', 'Out', 'Inpatient',
+var FACULTY_STATUSES = ['Clinic', 'Preceptor', 'Admin', 'Out', 'Inpatient', 'Holiday',
   'Derm', 'Inter. Med.', 'OBGYN', 'Pediatrics', 'Polk Dalton', 'Same Day Clinic',
   'Sports Med.', 'Transform Health', 'FAO'];
 var WITH_RESIDENT_SPECIALTIES = ['Derm', 'Inter. Med.', 'OBGYN', 'Pediatrics',
