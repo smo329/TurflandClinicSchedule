@@ -2074,7 +2074,10 @@ function renderResidentBlocks(main) {
     }
     var today = todayISO();
     var residents = state.people.filter(function (p) {
-      return p.type === 'Resident' && p.active !== false;
+      if (p.type !== 'Resident') return false;
+      if (p.active !== false) return true;
+      // Inactive (graduated) residents still show in years they have rotations
+      return blocks.some(function (b) { return cellMap[p.id + '|' + b.id]; });
     });
     function effectivePGY(p) { return pgyForFY(p, state.blocksFY); }
     [1, 2, 3, 4].forEach(function (pgy) {
