@@ -173,3 +173,27 @@ summary{cursor:pointer;font-weight:700}
 .ratio-table .ratio-label{text-align:left;font-weight:700;white-space:nowrap}
 .ratio-ok{background:#cdeeb0}
 .ratio-bad{background:#ffc9c9;font-weight:700}
+
+/* ---------- Mobile ---------- */
+@media (max-width:700px){
+  .header-inner{padding:10px 12px 4px;gap:8px;align-items:center}
+  .site-header h1{font-size:1.15rem}
+  .subtitle{display:none}
+  .auth-area{font-size:.85rem;gap:6px}
+  .auth-area form{gap:5px;flex-wrap:nowrap}
+  .auth-area input{padding:5px 7px;width:104px;min-width:0}
+  .auth-area button{padding:5px 10px}
+  .main-nav{padding:6px 12px 10px;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .nav-btn{padding:6px 11px;font-size:.88rem;white-space:nowrap;flex:0 0 auto}
+  .app-main{padding:12px 10px 32px}
+  .card{padding:12px}
+  .day-grid{grid-template-columns:1fr;grid-template-rows:none;min-width:0;gap:10px}
+  .day-card{grid-row:auto;grid-template-rows:none}
+  .panels{grid-template-columns:1fr}
+  .outages-side{display:none}
+  .toolbar{gap:6px}
+  .toolbar button,.toolbar .btn{padding:6px 10px;font-size:.88rem}
+  input,select,textarea{font-size:16px} /* prevents iOS zoom on focus */
+  .auth-area input{font-size:16px}
+  th,td{padding:5px 6px;font-size:.88rem}
+}
