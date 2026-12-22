@@ -218,7 +218,7 @@ function signIn(username, password) {
 function signOut() {
   sb.auth.signOut().then(function () {
     state.user = null; state.profile = null;
-    if (['edit', 'people-editor', 'rotations-editor', 'admin', 'changelog'].indexOf(state.view) !== -1) state.view = 'week';
+    if (['edit', 'people-editor', 'rotations-editor', 'admin', 'changelog', 'account'].indexOf(state.view) !== -1) state.view = 'week';
     renderAuth(); renderNav(); renderView();
     showMessage('Signed out.', 'ok');
   });
@@ -253,7 +253,7 @@ function navItems() {
   var items = PUBLIC_VIEWS.slice();
   if (isEditor()) {
     items.push(['edit', 'Edit Week'], ['people-editor', 'People Editor'],
-      ['rotations-editor', 'Rotation Blocks'], ['changelog', 'Change Log']);
+      ['rotations-editor', 'Rotation Blocks'], ['changelog', 'Change Log'], ['account', 'Account']);
   }
   if (isAdmin()) items.push(['admin', 'Admin']);
   return items;
@@ -1624,6 +1624,30 @@ function renderAdmin(main) {
 }
 
 // ---------- view router + init ----------
+function renderAccount(main) {
+  clear(main);
+  var card = el('div', { class: 'card' });
+  card.appendChild(el('h2', { text: 'Account' }));
+  card.appendChild(el('p', { text: 'Signed in as ' + (state.profile.display_name || state.profile.username) +
+    ' (' + state.profile.username + ', ' + state.profile.role + ').' }));
+  card.appendChild(el('h3', { text: 'Change password' }));
+  var pw1 = el('input', { type: 'password', placeholder: 'New password', 'aria-label': 'New password', autocomplete: 'new-password' });
+  var pw2 = el('input', { type: 'password', placeholder: 'Confirm new password', 'aria-label': 'Confirm new password', autocomplete: 'new-password' });
+  var form = el('form', { 'aria-label': 'Change password' }, [pw1, pw2,
+    el('button', { type: 'submit' }, ['Change password'])]);
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    if (!pw1.value || pw1.value.length < 8) { showMessage('Password must be at least 8 characters.', 'warning'); return; }
+    if (pw1.value !== pw2.value) { showMessage('Passwords do not match.', 'warning'); return; }
+    sb.auth.updateUser({ password: pw1.value }).then(function (r) {
+      if (r.error) throw r.error;
+      pw1.value = ''; pw2.value = '';
+      showMessage('Password changed.', 'ok');
+    }).catch(function (e) { showMessage('Could not change password: ' + errText(e), 'error'); });
+  });
+  card.appendChild(form);
+  main.appendChild(card);
+}
 function renderView() {
   var main = $('app');
   if (!configReady) {
@@ -1645,6 +1669,7 @@ function renderView() {
     case 'rotations-editor': if (isEditor()) renderRotationsEditor(main); else state.view = 'week', renderWeek(main); break;
     case 'changelog': if (isEditor()) renderChangeLog(main); else state.view = 'week', renderWeek(main); break;
     case 'admin': if (isAdmin()) renderAdmin(main); else state.view = 'week', renderWeek(main); break;
+    case 'account': if (isEditor()) renderAccount(main); else state.view = 'week', renderWeek(main); break;
     default: renderWeek(main);
   }
 }
