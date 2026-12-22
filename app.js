@@ -2173,7 +2173,7 @@ function drawRotationsEditor(main, blocks) {
       for (var i = 0; i < count; i++) {
         var bStart = addDaysISO(start, i * weeks * 7);
         var bEnd = addDaysISO(bStart, weeks * 7 - 1);
-        jobs.push({ label: 'Block ' + (i + 1),
+        jobs.push({ label: 'Block ' + (i + 1) + ' FY' + String(fy).slice(2),
           header: fmtShort(bStart) + ' – ' + fmtShort(bEnd),
           start_date: bStart, end_date: bEnd });
       }
