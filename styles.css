@@ -335,3 +335,4 @@ button.outages-side{border:0;cursor:pointer;font:inherit}
   .outages-side{top:30%}
   .rotations-side{top:calc(30% + 170px)}
 }
+@media (display-mode: standalone){.install-btn{display:none!important}}

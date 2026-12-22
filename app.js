@@ -315,7 +315,8 @@ function renderAuth() {
       area.classList.toggle('auth-open');
       if (area.classList.contains('auth-open')) userInput.focus();
     } }, ['Editor sign in']);
-    area.appendChild(installBtn);
+    if (!window.matchMedia('(display-mode: standalone)').matches &&
+        !window.navigator.standalone) area.appendChild(installBtn);
     area.appendChild(toggle);
     area.appendChild(form);
   }

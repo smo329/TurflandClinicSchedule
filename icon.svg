@@ -1,1 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#003a70"/><text x="256" y="330" font-family="Arial,sans-serif" font-size="240" font-weight="bold" fill="#ffffff" text-anchor="middle">T</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<rect width="512" height="512" rx="96" fill="#003a70"/>
+<rect x="76" y="110" width="360" height="330" rx="28" fill="#ffffff"/>
+<rect x="76" y="110" width="360" height="84" rx="28" fill="#005daa"/>
+<rect x="76" y="166" width="360" height="28" fill="#005daa"/>
+<circle cx="150" cy="96" r="20" fill="#ffc72c"/><circle cx="362" cy="96" r="20" fill="#ffc72c"/>
+<g>
+<rect x="104" y="222" width="64" height="52" rx="10" fill="#ffd7f2"/>
+<rect x="182" y="222" width="64" height="52" rx="10" fill="#cdeeb0"/>
+<rect x="260" y="222" width="64" height="52" rx="10" fill="#ffc9c9"/>
+<rect x="338" y="222" width="64" height="52" rx="10" fill="#bcd9f7"/>
+<rect x="104" y="288" width="64" height="52" rx="10" fill="#ddc8f5"/>
+<rect x="182" y="288" width="64" height="52" rx="10" fill="#ffd7f2"/>
+<rect x="260" y="288" width="64" height="52" rx="10" fill="#cdeeb0"/>
+<rect x="338" y="288" width="64" height="52" rx="10" fill="#ffc9c9"/>
+<rect x="104" y="354" width="64" height="52" rx="10" fill="#bcd9f7"/>
+<rect x="182" y="354" width="64" height="52" rx="10" fill="#ddc8f5"/>
+<rect x="260" y="354" width="64" height="52" rx="10" fill="#ffd7f2"/>
+<rect x="338" y="354" width="64" height="52" rx="10" fill="#cdeeb0"/>
+</g>
+<path d="M330 150 l14 14 l26 -30" stroke="#ffc72c" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(-190,-6)"/>
+</svg>
