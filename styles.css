@@ -140,11 +140,12 @@ summary{cursor:pointer;font-weight:700}
   .pl-inpatient{background:#00e5ee;font-weight:700;text-align:center;padding:4px;margin-top:auto}
   .pl-qr{display:flex;justify-content:center;align-items:center;gap:18px;margin-top:14px;text-align:center;font-size:13pt}
   .pl-qr img{width:120px;height:120px}
-  body.print-portrait .print-portrait-table{display:table;width:100%;border-collapse:collapse;table-layout:fixed;font-size:8pt}
-  .print-portrait-table th,.print-portrait-table td{border:1px solid #333;padding:2px 3px;vertical-align:top}
+  body.print-portrait .print-portrait-table{display:table;width:100%;border-collapse:collapse;table-layout:fixed;font-size:7pt;line-height:1.2}
+  .print-portrait-table th,.print-portrait-table td{border:1px solid #333;padding:1px 2px;vertical-align:top;position:relative}
   .print-portrait-table .pt-day{background:#eee;text-align:center;font-size:9pt}
   .print-portrait-table .pt-band{background:#000;color:#fff;text-align:center}
-  .print-portrait-table .pt-team{display:inline-block;writing-mode:vertical-rl;transform:rotate(180deg);font-weight:700;font-size:7pt;padding:2px 1px;margin-right:3px;vertical-align:top}
+  .print-portrait-table .pt-team{position:absolute;left:0;top:0;bottom:0;width:13px;writing-mode:vertical-rl;transform:rotate(180deg);font-weight:700;font-size:6.5pt;text-align:center}
+  .print-portrait-table .pt-cell .pt-names{display:block;padding-left:15px}
   .print-portrait-table .pt-label{display:block;font-weight:700}
   .print-portrait-table .pt-names{white-space:pre-line}
   .print-portrait-table .pt-inpatient{background:#00e5ee;font-weight:700;text-align:center}
