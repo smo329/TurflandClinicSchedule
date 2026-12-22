@@ -876,10 +876,18 @@ function renderPeople(main) {
 var RESIDENT_STATUSES = ['Clinic', 'Admin', 'Out', 'Polk Dalton', 'Same Day Clinic',
   'Pediatrics', 'Transform Health', 'Derm', 'OBGYN', 'Inter. Med.', 'Inpatient',
   'Holiday', 'Called In', 'FAO'];
+var FACULTY_STATUSES = ['Clinic', 'Preceptor', 'Admin', 'Out', 'Inpatient',
+  'Derm', 'Derm, With Resident', 'Inter. Med.', 'Inter. Med., With Resident',
+  'OBGYN', 'OBGYN, With Resident', 'Pediatrics', 'Pediatrics, With Resident',
+  'Polk Dalton', 'Polk Dalton, With Resident', 'Same Day Clinic',
+  'Sports Med.', 'Sports Med., With Resident',
+  'Transform Health', 'Transform Health, With Resident', 'With Resident', 'FAO'];
 function statusSelect(currentId, ariaLabel, person) {
   var sel = el('select', { 'aria-label': ariaLabel });
   sel.appendChild(el('option', { value: '', text: '—' }));
-  var allowed = person && person.type === 'Resident' ? RESIDENT_STATUSES : null;
+  var allowed = !person ? null
+    : person.type === 'Resident' ? RESIDENT_STATUSES
+    : person.type === 'Faculty' ? FACULTY_STATUSES : null;
   var list = state.statuses.filter(function (s) {
     if (String(s.id) === String(currentId)) return true; // never hide an existing value
     if (s.active === false) return false;
