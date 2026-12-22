@@ -496,6 +496,7 @@ function drawWeek(main, d) {
               if (spec) tag = spec + ((residentSpecialties[spec] || hasComponent(status, ['With Resident']))
                 ? ', With Resident' : '');
             }
+            if (a.note) tag += ' ' + a.note;
             specialty.push({ name: person.display_name, tag: tag, sort: person });
           }
         });
@@ -1357,6 +1358,48 @@ function openOutDialog(person, date, half, onDone) {
   noteSel.focus();
 }
 
+
+// FAO popup: free-text time range (e.g. 2-4 PM)
+function openFaoDialog(person, date, half, statusId, onDone) {
+  var overlay = el('div', { class: 'modal-overlay' });
+  var box = el('div', { class: 'modal-box card', role: 'dialog', 'aria-modal': 'true',
+    'aria-label': 'FAO time for ' + person.display_name });
+  box.appendChild(el('h3', { text: person.display_name + ' — FAO' }));
+  box.appendChild(el('p', { class: 'small muted',
+    text: DAY_NAMES[weekdayIdx(date)] + ' ' + fmtDate(date) + ' ' + half }));
+  var timeInput = el('input', { type: 'text', placeholder: 'e.g. 2-4 PM',
+    'aria-label': 'FAO time range' });
+  box.appendChild(el('div', { class: 'field' }, [
+    el('label', { text: 'Time range' }), timeInput]));
+  var msg = el('p', { class: 'small', 'aria-live': 'polite' });
+  box.appendChild(msg);
+  function close(result) { overlay.remove(); onDone(result); }
+  var saveBtn = el('button', { type: 'button', text: 'Save FAO', onclick: function () {
+    saveBtn.disabled = true; msg.textContent = 'Saving…';
+    sb.from('assignments').upsert({
+      person_id: person.id, date: date, half: half, status_id: statusId,
+      note: timeInput.value.trim() || null, source: 'editor',
+      updated_by: state.user ? state.user.id : null,
+      updated_at: new Date().toISOString()
+    }, { onConflict: 'person_id,date,half' }).then(function (r) {
+      if (r.error) throw r.error;
+      showMessage(person.display_name + ' FAO saved' +
+        (timeInput.value.trim() ? ' (' + timeInput.value.trim() + ')' : '') + '.', 'ok');
+      close(true);
+    }).catch(function (e) {
+      saveBtn.disabled = false;
+      msg.textContent = 'Save failed: ' + errText(e);
+    });
+  } });
+  box.appendChild(el('div', { class: 'toolbar' }, [saveBtn,
+    el('button', { type: 'button', class: 'secondary', text: 'Cancel',
+      onclick: function () { close(false); } })]));
+  overlay.appendChild(box);
+  overlay.addEventListener('click', function (ev) { if (ev.target === overlay) close(false); });
+  document.body.appendChild(overlay);
+  timeInput.focus();
+}
+
 function upsertAssignment(personId, date, half, statusId, source) {
   if (!statusId) {
     return sb.from('assignments').delete()
@@ -1560,6 +1603,20 @@ function drawEditWeek(main, d) {
               person.display_name + ' ' + DAY_NAMES[di2] + ' ' + half + ' status', person);
             sel.addEventListener('change', function () {
               var chosen = sel.value ? state.statusById[sel.value] : null;
+              if (chosen && hasComponent(chosen, ['FAO'])) {
+                var prevFaoId = map[person.id + '|' + date + '|' + half]
+                  ? map[person.id + '|' + date + '|' + half].status_id : '';
+                openFaoDialog(person, date, half, sel.value, function (saved) {
+                  if (saved) {
+                    map[person.id + '|' + date + '|' + half] =
+                      { person_id: person.id, date: date, half: half, status_id: sel.value };
+                    drawRatio();
+                  } else {
+                    sel.value = prevFaoId;
+                  }
+                });
+                return;
+              }
               if (chosen && chosen.name === 'Out') {
                 var prevId = map[person.id + '|' + date + '|' + half]
                   ? map[person.id + '|' + date + '|' + half].status_id : '';
