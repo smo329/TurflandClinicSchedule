@@ -393,6 +393,7 @@ function drawWeek(main, d) {
   }
 
   var grid = el('div', { class: 'day-grid' });
+  var halves = {};
   for (var di = 0; di < 5; di++) {
     (function (di) {
       var date = addDaysISO(d.weekStart, di);
@@ -446,6 +447,8 @@ function drawWeek(main, d) {
           }
         });
         function sorted(list) { return list.sort(function (x, y) { return sortPeople(x.sort, y.sort); }); }
+        halves[di + '|' + half] = { total: total, teamLists: teamLists, preceptors: preceptors,
+          socialWork: socialWork, pharmacy: pharmacy, specialty: specialty, inpatient: inpatient };
         var halfDiv = el('div', { class: 'half' });
         halfDiv.appendChild(el('div', { class: 'half-head' }, [
           el('h4', { text: half }),
@@ -472,6 +475,61 @@ function drawWeek(main, d) {
       grid.appendChild(card);
     })(di);
   }
+
+  // Portrait print sheet: one-page table in the sheet's vertical style
+  function namesText(list) {
+    return list.slice().sort(function (x, y) { return sortPeople(x.sort, y.sort); })
+      .map(function (x) { return x.name; }).join('\n') || 'None';
+  }
+  var pt = el('table', { class: 'print-portrait-table', 'aria-hidden': 'true' });
+  var headRow = el('tr');
+  for (var hi = 0; hi < 5; hi++) {
+    headRow.appendChild(el('th', { class: 'pt-day', text: DAY_NAMES[hi] + ', ' + fmtShort(addDaysISO(d.weekStart, hi)) }));
+  }
+  pt.appendChild(headRow);
+  ['AM', 'PM'].forEach(function (half) {
+    var band = el('tr');
+    for (var bi = 0; bi < 5; bi++) band.appendChild(el('th', { class: 'pt-band', text: half }));
+    pt.appendChild(band);
+    TEAMS.forEach(function (team) {
+      var tr = el('tr');
+      for (var di2 = 0; di2 < 5; di2++) {
+        var h = halves[di2 + '|' + half];
+        var td = el('td', { class: 'pt-cell' });
+        td.appendChild(el('span', { class: 'pt-team team-bg-' + team, text: team }));
+        td.appendChild(el('span', { class: 'pt-names', text: namesText(h.teamLists[team]) }));
+        tr.appendChild(td);
+      }
+      pt.appendChild(tr);
+    });
+    [['Preceptor', 'preceptors'], ['Social Work', 'socialWork'],
+     ['Pharmacy', 'pharmacy'], ['Specialty', 'specialty']].forEach(function (sec) {
+      var tr = el('tr');
+      for (var di3 = 0; di3 < 5; di3++) {
+        var h = halves[di3 + '|' + half];
+        var list = h[sec[1]].slice().sort(function (x, y) { return sortPeople(x.sort, y.sort); });
+        var text = list.map(function (x) {
+          return sec[0] === 'Specialty' && x.tag ? x.name + ' — ' + x.tag : x.name;
+        }).join('\n') || 'None';
+        var td = el('td', { class: 'pt-cell' });
+        td.appendChild(el('span', { class: 'pt-label', text: sec[0] }));
+        td.appendChild(el('span', { class: 'pt-names', text: text }));
+        tr.appendChild(td);
+      }
+      pt.appendChild(tr);
+    });
+  });
+  var inRow = el('tr');
+  for (var ii = 0; ii < 5; ii++) {
+    var names = {};
+    ['AM', 'PM'].forEach(function (half) {
+      halves[ii + '|' + half].inpatient.forEach(function (x) { names[x.name] = true; });
+    });
+    inRow.appendChild(el('td', { class: 'pt-inpatient',
+      text: 'Inpatient: ' + (Object.keys(names).join(', ') || 'None') }));
+  }
+  pt.appendChild(inRow);
+  main.appendChild(pt);
   main.appendChild(el('a', { class: 'outages-side', href: outagesUrl(), target: '_blank', rel: 'noopener' }, ['Outages / coverage ↗']));
   var gridWrap = el('div', { class: 'day-grid-wrap' });
   gridWrap.appendChild(grid);
