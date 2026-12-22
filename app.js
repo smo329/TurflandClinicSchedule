@@ -381,6 +381,14 @@ function drawWeek(main, d) {
         var total = 0;
         var teamLists = {}; TEAMS.forEach(function (t) { teamLists[t] = []; });
         var preceptors = [], socialWork = [], pharmacy = [], specialty = [], inpatient = [];
+        var residentSpecialties = {};
+        rows.forEach(function (a) {
+          var p0 = state.peopleById[a.person_id], s0 = state.statusById[a.status_id];
+          if (!p0 || !s0 || p0.type !== 'Resident') return;
+          componentsOf(s0).forEach(function (c) {
+            if (WITH_RESIDENT_SPECIALTIES.indexOf(c) !== -1) residentSpecialties[c] = true;
+          });
+        });
         rows.forEach(function (a) {
           var person = state.peopleById[a.person_id];
           var status = state.statusById[a.status_id];
@@ -404,7 +412,15 @@ function drawWeek(main, d) {
           });
           if (!excluded && !pureClinic && person.type !== 'Social Work' && person.type !== 'PharmD' &&
               (status.category === 'specialty' || status.category === 'other' || status.category === 'call' || !isClinicStatus(status))) {
-            specialty.push({ name: person.display_name, tag: status.name, sort: person });
+            var tag = status.name;
+            if (person.type === 'Faculty') {
+              var spec = componentsOf(status).filter(function (c) {
+                return WITH_RESIDENT_SPECIALTIES.indexOf(c) !== -1;
+              })[0];
+              if (spec) tag = spec + ((residentSpecialties[spec] || hasComponent(status, ['With Resident']))
+                ? ', With Resident' : '');
+            }
+            specialty.push({ name: person.display_name, tag: tag, sort: person });
           }
         });
         function sorted(list) { return list.sort(function (x, y) { return sortPeople(x.sort, y.sort); }); }
@@ -876,12 +892,13 @@ function renderPeople(main) {
 var RESIDENT_STATUSES = ['Clinic', 'Admin', 'Out', 'Polk Dalton', 'Same Day Clinic',
   'Pediatrics', 'Transform Health', 'Derm', 'OBGYN', 'Inter. Med.', 'Inpatient',
   'Holiday', 'Called In', 'FAO'];
+// "With Resident" is auto-derived in the week view (a resident in the same
+// specialty clinic that half-day), so it is not a pickable faculty status.
 var FACULTY_STATUSES = ['Clinic', 'Preceptor', 'Admin', 'Out', 'Inpatient',
-  'Derm', 'Derm, With Resident', 'Inter. Med.', 'Inter. Med., With Resident',
-  'OBGYN', 'OBGYN, With Resident', 'Pediatrics', 'Pediatrics, With Resident',
-  'Polk Dalton', 'Polk Dalton, With Resident', 'Same Day Clinic',
-  'Sports Med.', 'Sports Med., With Resident',
-  'Transform Health', 'Transform Health, With Resident', 'With Resident', 'FAO'];
+  'Derm', 'Inter. Med.', 'OBGYN', 'Pediatrics', 'Polk Dalton', 'Same Day Clinic',
+  'Sports Med.', 'Transform Health', 'FAO'];
+var WITH_RESIDENT_SPECIALTIES = ['Derm', 'Inter. Med.', 'OBGYN', 'Pediatrics',
+  'Polk Dalton', 'Sports Med.', 'Transform Health'];
 function statusSelect(currentId, ariaLabel, person) {
   var sel = el('select', { 'aria-label': ariaLabel });
   sel.appendChild(el('option', { value: '', text: '—' }));
