@@ -2519,7 +2519,8 @@ function renderTemplate(main) {
           });
         var blockSel = el('select', { 'aria-label': 'Block' });
         blockSel.appendChild(el('option', { value: '', text: '— or use dates below —' }));
-        blocks.forEach(function (b) {
+        blocks.filter(function (b) { return b.end_date >= todayISO(); })
+        .forEach(function (b) {
           blockSel.appendChild(el('option', { value: b.id,
             text: (b.label || 'Block') + ' · ' + fmtShort(b.start_date) + '–' + fmtShort(b.end_date) }));
         });
