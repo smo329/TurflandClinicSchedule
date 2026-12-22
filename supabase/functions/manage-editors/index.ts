@@ -16,7 +16,7 @@
 // (JWT verification can stay ON; we additionally verify the caller is
 // an active admin in public.profiles before doing anything.)
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
+import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",

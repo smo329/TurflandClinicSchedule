@@ -404,7 +404,12 @@ create policy change_log_editor_select
 -- ----------------------------------------------------------------- grants
 -- Grants open the door; RLS policies above decide row access.
 
-grant usage on schema public to anon, authenticated;
+grant usage on schema public to anon, authenticated, service_role;
+
+-- Service role (Edge Functions) needs explicit table grants; RLS is
+-- bypassed for service_role, so these grants are the whole gate.
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
 
 -- Public-read tables.
 grant select on
