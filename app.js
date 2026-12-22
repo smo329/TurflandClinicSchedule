@@ -2300,7 +2300,7 @@ function callManageEditors(body) {
   return sb.auth.getSession().then(function (r) {
     var session = r.data && r.data.session;
     if (!session) throw new Error('Not signed in.');
-    return fetch(cfg.cfg.SUPABASE_URL + '/functions/v1/manage-editors', {
+    return fetch(cfg.SUPABASE_URL + '/functions/v1/manage-editors', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
