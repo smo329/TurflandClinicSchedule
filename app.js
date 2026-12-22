@@ -2056,8 +2056,11 @@ function renderResidentBlocks(main) {
     var residents = state.people.filter(function (p) {
       return p.type === 'Resident' && p.active !== false;
     });
+    function effectivePGY(p) {
+      return p.pgy_start_fy ? (state.blocksFY - p.pgy_start_fy + 1) : p.pgy;
+    }
     [1, 2, 3, 4].forEach(function (pgy) {
-      var group = residents.filter(function (p) { return p.pgy === pgy; })
+      var group = residents.filter(function (p) { return effectivePGY(p) === pgy; })
         .sort(function (a, b) { return sortPeople(a, b); });
       if (!group.length) return;
       var card = el('section', { class: 'card' });
@@ -2075,7 +2078,7 @@ function renderResidentBlocks(main) {
       group.forEach(function (person) {
         var tr = el('tr');
         tr.appendChild(el('td', { class: 'block-name team-bg-' + (person.team || ''),
-          text: person.sort_name || person.display_name }));
+          text: (person.sort_name || person.display_name).replace(/ \(PGY[0-9]\)$/, '') }));
         blocks.forEach(function (b) {
           var rows = cellMap[person.id + '|' + b.id] || [];
           var mainRow = rows.filter(function (r) { return r.kind === 'block'; })[0] || rows[0] || null;
