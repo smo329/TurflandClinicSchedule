@@ -350,7 +350,7 @@ var PUBLIC_VIEWS = [
 function navItems() {
   var items = PUBLIC_VIEWS.slice();
   if (isEditor()) {
-    items.push(['people', 'People'], ['edit', 'Edit Week'], ['people-editor', 'People Editor'],
+    items.push(['edit', 'Edit Week'], ['people-editor', 'People Editor'],
       ['rotations-editor', 'Rotation Blocks'], ['template', 'Master Template'], ['inpatient', 'Inpatient Coverage'], ['changelog', 'Change Log'], ['account', 'Account']);
   }
   if (isAdmin()) items.push(['admin', 'Manage Editors']);
@@ -368,7 +368,7 @@ function renderNav() {
   PUBLIC_VIEWS.forEach(function (item) { nav.appendChild(navBtn(item)); });
   if (!isEditor()) return;
   // Everything editor/admin lives in one dropdown
-  var tools = [['edit', 'Edit Week'], ['people', 'People'], ['people-editor', 'People Editor'],
+  var tools = [['edit', 'Edit Week'], ['people-editor', 'People Editor'],
     ['rotations-editor', 'Rotation Blocks'], ['template', 'Master Template'], ['inpatient', 'Inpatient Coverage'],
     ['changelog', 'Change Log']];
   if (isAdmin()) tools.push(['admin', 'Manage Editors']);
