@@ -548,21 +548,23 @@ function drawWeek(main, d) {
   var lrow = el('tr');
   for (var di4 = 0; di4 < 5; di4++) {
     var td = el('td', { class: 'pl-day' });
+    var inner = el('div', { class: 'pl-day-inner' });
+    inner.appendChild(inner);
     ['AM', 'PM'].forEach(function (half) {
       var h = halves[di4 + '|' + half];
-      td.appendChild(el('div', { class: 'pl-total', text: half + ' Clinic Total: ' + h.total }));
+      inner.appendChild(el('div', { class: 'pl-total', text: half + ' Clinic Total: ' + h.total }));
       var teamHead = el('div', { class: 'pl-teams' });
       TEAMS.forEach(function (team) {
         teamHead.appendChild(el('span', { class: 'pl-team-head team-bg-' + team, text: team }));
       });
-      td.appendChild(teamHead);
+      inner.appendChild(teamHead);
       var teamNames = el('div', { class: 'pl-teams' });
       TEAMS.forEach(function (team) {
         teamNames.appendChild(el('span', { class: 'pl-team-names', text: namesText(h.teamLists[team]) }));
       });
-      td.appendChild(teamNames);
-      td.appendChild(el('div', { class: 'pl-label', text: half + ' Preceptors' }));
-      td.appendChild(el('div', { class: 'pl-names', text: namesText(h.preceptors) }));
+      inner.appendChild(teamNames);
+      inner.appendChild(el('div', { class: 'pl-label', text: half + ' Preceptors' }));
+      inner.appendChild(el('div', { class: 'pl-names', text: namesText(h.preceptors) }));
       var swPh = el('div', { class: 'pl-two' });
       swPh.appendChild(el('span', null, [
         el('span', { class: 'pl-label', text: half + ' Social Work' }),
@@ -570,22 +572,22 @@ function drawWeek(main, d) {
       swPh.appendChild(el('span', null, [
         el('span', { class: 'pl-label', text: half + ' Pharmacy' }),
         el('span', { class: 'pl-names', text: namesText(h.pharmacy) })]));
-      td.appendChild(swPh);
-      td.appendChild(el('div', { class: 'pl-label', text: half + ' Specialty' }));
+      inner.appendChild(swPh);
+      inner.appendChild(el('div', { class: 'pl-label', text: half + ' Specialty' }));
       var spec = h.specialty.slice().sort(function (x, y) { return sortPeople(x.sort, y.sort); });
-      if (!spec.length) td.appendChild(el('div', { class: 'pl-names', text: 'None' }));
+      if (!spec.length) inner.appendChild(el('div', { class: 'pl-names', text: 'None' }));
       spec.forEach(function (x) {
         var row = el('div', { class: 'pl-two' });
         row.appendChild(el('span', { class: 'pl-names', text: x.name }));
         row.appendChild(el('span', { class: 'pl-names', text: x.tag || '' }));
-        td.appendChild(row);
+        inner.appendChild(row);
       });
     });
     var inNames = {};
     ['AM', 'PM'].forEach(function (half) {
       halves[di4 + '|' + half].inpatient.forEach(function (x) { inNames[x.name] = true; });
     });
-    td.appendChild(el('div', { class: 'pl-inpatient',
+    inner.appendChild(el('div', { class: 'pl-inpatient',
       text: 'Inpatient: ' + (Object.keys(inNames).join(', ') || 'None') }));
     lrow.appendChild(td);
   }

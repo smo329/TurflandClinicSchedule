@@ -123,20 +123,23 @@ summary{cursor:pointer;font-weight:700}
   body.print-landscape .panels{break-before:page}
   body.print-landscape .print-landscape-sheet{display:block}
   .pl-weekof{text-align:center;font-weight:700;font-size:16pt;margin-bottom:4px}
-  .pl-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11pt}
-  .pl-table th{border:2px solid #000;background:#eee;font-size:15pt;padding:3px}
-  .pl-day{border:2px solid #000;vertical-align:top;padding:0}
+  .pl-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:10.5pt}
+  .pl-table th{border:2px solid #000;background:#eee;font-size:15pt;padding:3px;text-align:center}
+  .pl-day{border:2px solid #000;vertical-align:top;padding:0;height:1px}
+  .pl-day-inner{display:flex;flex-direction:column;height:100%}
   .pl-total{font-weight:700;padding:2px 4px}
   .pl-teams{display:flex}
-  .pl-team-head{flex:1;text-align:center;font-weight:700;font-size:10pt;border-top:1px solid #999;border-bottom:1px solid #999}
-  .pl-team-names{flex:1;white-space:pre-line;padding:2px 3px;min-height:64px}
+  .pl-team-head{flex:1;text-align:center;font-weight:700;font-size:10pt;border-top:1px solid #999;border-bottom:1px solid #999;border-left:1px solid #999}
+  .pl-team-head:first-child{border-left:none}
+  .pl-team-names{flex:1;white-space:pre-line;padding:2px 3px 2px 7px;text-indent:-4px;min-height:52px;border-left:1px solid #ccc;font-size:9.5pt;line-height:1.3}
+  .pl-team-names:first-child{border-left:none}
   .pl-label{display:block;font-weight:700;padding:3px 4px 0}
   .pl-names{display:block;white-space:pre-line;padding:0 4px 2px}
   .pl-two{display:flex}
   .pl-two>span{flex:1}
-  .pl-inpatient{background:#00e5ee;font-weight:700;text-align:center;padding:4px;margin-top:4px}
+  .pl-inpatient{background:#00e5ee;font-weight:700;text-align:center;padding:4px;margin-top:auto}
   .pl-qr{display:flex;justify-content:center;align-items:center;gap:18px;margin-top:14px;text-align:center;font-size:13pt}
-  .pl-qr img{width:160px;height:160px}
+  .pl-qr img{width:120px;height:120px}
   body.print-portrait .print-portrait-table{display:table;width:100%;border-collapse:collapse;table-layout:fixed;font-size:8pt}
   .print-portrait-table th,.print-portrait-table td{border:1px solid #333;padding:2px 3px;vertical-align:top}
   .print-portrait-table .pt-day{background:#eee;text-align:center;font-size:9pt}
