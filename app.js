@@ -1959,7 +1959,7 @@ function callManageEditors(body) {
 }
 function renderAdmin(main) {
   clear(main);
-  main.appendChild(el('h2', { text: 'Admin' }));
+  main.appendChild(el('h2', { text: 'Manage Editors' }));
 
   // Statuses editor
   var statusCard = el('section', { class: 'card' });
@@ -2129,6 +2129,12 @@ function renderAdmin(main) {
   ]));
   editorsCard.appendChild(editorsOut);
   main.appendChild(editorsCard);
+  // Statuses/settings are rarely needed: tuck them under Advanced
+  var advanced = el('details', { class: 'card admin-advanced' }, [
+    el('summary', { text: 'Advanced: statuses & site settings' })]);
+  main.appendChild(advanced);
+  advanced.appendChild(statusCard);
+  advanced.appendChild(settingsCard);
   loadEditors();
 }
 

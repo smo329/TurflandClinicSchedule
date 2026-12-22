@@ -248,3 +248,5 @@ th{background:color-mix(in srgb,var(--accent) 10%,var(--card))}
   .site-header{position:static;box-shadow:none;background:#fff;color:#000}
   .card,.day-card{box-shadow:none}
 }
+.admin-advanced summary{cursor:pointer;font-weight:700;padding:4px 0}
+.admin-advanced .card{box-shadow:none;margin-top:12px}
