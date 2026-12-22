@@ -406,6 +406,19 @@ function renderWeek(main) {
     });
   }).catch(function (e) { errorCard(main, 'Could not load this week', e); });
 }
+function holidayName(dateISO) {
+  var md = dateISO.slice(5);
+  var fixed = { '01-01': "New Year's Day", '07-04': 'Independence Day', '07-03': 'Independence Day (observed)',
+    '12-25': 'Christmas Day', '12-24': 'Christmas Eve', '12-31': "New Year's Eve" };
+  if (fixed[md]) return fixed[md];
+  var dt = parseISO(dateISO), dow = dt.getDay(), day = dt.getDate(), mon = dt.getMonth();
+  if (mon === 0 && dow === 1 && day >= 15 && day <= 21) return 'Martin Luther King Jr. Day';
+  if (mon === 4 && dow === 1 && day >= 25) return 'Memorial Day';
+  if (mon === 8 && dow === 1 && day <= 7) return 'Labor Day';
+  if (mon === 10 && dow === 4 && day >= 22 && day <= 28) return 'Thanksgiving';
+  if (mon === 10 && dow === 5 && day >= 23 && day <= 29) return 'Thanksgiving (Day After)';
+  return 'Holiday';
+}
 function drawWeek(main, d) {
   clear(main);
   var map = assignmentMap(d.assignments);
@@ -487,8 +500,15 @@ function drawWeek(main, d) {
           }
         });
         function sorted(list) { return list.sort(function (x, y) { return sortPeople(x.sort, y.sort); }); }
+        var teamCount = TEAMS.reduce(function (n, t) { return n + teamLists[t].length; }, 0);
+        var holidayCount = rows.filter(function (a) {
+          var st = state.statusById[a.status_id];
+          return st && hasComponent(st, ['Holiday', 'HOLIDAY']);
+        }).length;
+        var isHolidayHalf = teamCount === 0 && holidayCount >= 5;
         halves[di + '|' + half] = { total: total, teamLists: teamLists, preceptors: preceptors,
-          socialWork: socialWork, pharmacy: pharmacy, specialty: specialty, inpatient: inpatient };
+          socialWork: socialWork, pharmacy: pharmacy, specialty: specialty, inpatient: inpatient,
+          holiday: isHolidayHalf ? holidayName(date) : null };
         var halfDiv = el('div', { class: 'half' });
         halfDiv.appendChild(el('div', { class: 'half-head' }, [
           el('h4', { text: half }),
@@ -496,7 +516,10 @@ function drawWeek(main, d) {
         ]));
         var note = halfDayNote(date, half);
         if (note) halfDiv.appendChild(el('p', { class: 'small', text: note }));
-        var teamCols = el('div', { class: 'team-cols' });
+        if (isHolidayHalf) {
+          halfDiv.appendChild(el('div', { class: 'holiday-banner', text: holidayName(date) }));
+        }
+        var teamCols = el('div', { class: 'team-cols' + (isHolidayHalf ? ' hidden' : '') });
         TEAMS.forEach(function (team) {
           var col = el('div', { class: 'team-col team-' + team });
           col.appendChild(el('h5', { text: team + ' Team' }));

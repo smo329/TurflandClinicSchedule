@@ -265,3 +265,6 @@ th{background:color-mix(in srgb,var(--accent) 10%,var(--card))}
   body.print-landscape .site-header h1{font-size:14pt}
   .pl-half + .pl-half{border-top:3px solid #000}
 }
+.holiday-banner{background:linear-gradient(120deg,#7b1e3b,#b3264d);color:#fff;font-weight:800;
+  font-size:1.15rem;text-align:center;padding:22px 10px;border-radius:10px;margin:8px 0;letter-spacing:.02em}
+.hidden{display:none!important}
