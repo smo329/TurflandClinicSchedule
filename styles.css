@@ -17,7 +17,7 @@ body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Hel
 .nav-btn:hover{background:rgba(255,255,255,.28)}
 .nav-btn.active{background:#fff;color:#003a70;font-weight:700}
 .nav-btn:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid #ffb81c;outline-offset:2px}
-.app-main{max-width:1400px;margin:0 auto;padding:18px 20px 40px}
+.app-main{max-width:1700px;margin:0 auto;padding:18px 20px 40px}
 .site-footer{max-width:1400px;margin:0 auto;padding:0 20px 28px;color:var(--muted);font-size:.9rem}
 .banner{max-width:1400px;margin:14px auto 0;padding:12px 16px;border-radius:8px;border:1px solid var(--border);background:#e8f1fa}
 .banner-warning{background:#fff4d6;border-color:#e3c565}
@@ -49,24 +49,25 @@ th{background:#eef3f7}
 .table-wrap{overflow-x:auto}
 .chip{display:inline-block;padding:2px 8px;border-radius:999px;border:1px solid var(--border);background:#eef3f7;font-size:.85rem;margin:1px 2px 1px 0}
 .chip .type-tag{color:var(--muted);font-size:.78rem}
-.day-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(430px,1fr));gap:16px}
-.day-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px}
-.day-card h3{margin:0 0 8px}
+.day-grid-wrap{overflow-x:auto;padding-bottom:6px}
+.day-grid{display:grid;grid-template-columns:repeat(5,minmax(250px,1fr));gap:12px;min-width:1320px}
+.day-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:11px}
+.day-card h3{margin:0 0 6px;font-size:1rem;white-space:nowrap}
 .half{border-top:1px solid var(--border);padding:10px 0}
 .half:first-of-type{border-top:none}
 .half-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .half-head h4{margin:0}
 .clinic-total{font-weight:800;background:#003a70;color:#fff;border-radius:999px;padding:2px 11px;white-space:nowrap}
-.team-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;margin:8px 0}
-.team-col{border:1px solid var(--border);border-top:6px solid var(--border);border-radius:8px;padding:7px 8px;min-height:52px}
+.team-cols{display:grid;grid-template-columns:1fr;gap:6px;margin:8px 0}
+.team-col{border:1px solid var(--border);border-left:6px solid var(--border);border-radius:8px;padding:5px 8px}
 .team-col h5{margin:0 0 5px;font-size:.88rem}
 .team-col ul,.plain-list{list-style:none;margin:0;padding:0}
-.team-col li,.plain-list li{padding:1px 0;font-size:.92rem}
-.team-Pink{border-top-color:var(--pink);background:#fff0ff}
-.team-Green{border-top-color:var(--green);background:#f2fae8}
-.team-Red{border-top-color:var(--red);background:#fff0f0}
-.team-Blue{border-top-color:var(--blue);background:#edf5fc}
-.team-Purple{border-top-color:var(--purple);background:#f4eef9}
+.team-col li,.plain-list li{padding:1px 0;font-size:.88rem}
+.team-Pink{border-left-color:var(--pink);background:#fff0ff}
+.team-Green{border-left-color:var(--green);background:#f2fae8}
+.team-Red{border-left-color:var(--red);background:#fff0f0}
+.team-Blue{border-left-color:var(--blue);background:#edf5fc}
+.team-Purple{border-left-color:var(--purple);background:#f4eef9}
 .section-label{font-weight:700;font-size:.88rem;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);margin:9px 0 3px}
 .panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px}
 .edit-grid-wrap{overflow:auto;max-height:75vh;border:1px solid var(--border);border-radius:8px}
@@ -83,7 +84,7 @@ th{background:#eef3f7}
 details{margin:8px 0}
 summary{cursor:pointer;font-weight:700}
 @media (max-width:700px){
-  .day-grid,.panels,.month-grid{grid-template-columns:1fr}
+  .panels,.month-grid{grid-template-columns:1fr}
   .header-inner,.app-main{padding-left:12px;padding-right:12px}
   .main-nav{padding-left:12px;padding-right:12px}
   .site-header h1{font-size:1.3rem}
@@ -94,7 +95,9 @@ summary{cursor:pointer;font-weight:700}
   .site-header{background:#fff;color:#000}
   .subtitle{color:#444}
   .app-main{max-width:none;padding:0}
-  .day-grid{grid-template-columns:1fr 1fr}
+  .day-grid-wrap{overflow:visible}
+  .day-grid{grid-template-columns:repeat(5,1fr);min-width:0;gap:6px;font-size:.78rem}
+  .day-card{padding:6px}
   .day-card,.card{box-shadow:none;break-inside:avoid}
   .panels{grid-template-columns:1fr 1fr}
 }

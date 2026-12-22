@@ -431,7 +431,9 @@ function drawWeek(main, d) {
       grid.appendChild(card);
     })(di);
   }
-  main.appendChild(grid);
+  var gridWrap = el('div', { class: 'day-grid-wrap' });
+  gridWrap.appendChild(grid);
+  main.appendChild(gridWrap);
 
   // ---- panels ----
   var panels = el('div', { class: 'panels' });
