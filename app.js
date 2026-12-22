@@ -108,8 +108,9 @@ function countsInClinicTotal(person, status) {
 }
 function isClinicStatus(status) { return hasComponent(status, ['Clinic', 'Same Day Clinic']); }
 function isAbsenceStatus(status) {
-  // Derived absences: Out/FAO components (HOLIDAY/Holiday never create absence rows)
-  return hasComponent(status, ['Out', 'FAO']);
+  // Derived absences come from Out only. FAO half-days carry no absence date
+  // and must not create or extend an absence row (Skyler, Dec 22, 2026).
+  return hasComponent(status, ['Out']);
 }
 function absenceReason(statusesForPerson) {
   var hasFao = statusesForPerson.some(function (s) { return hasComponent(s, ['FAO']); });
