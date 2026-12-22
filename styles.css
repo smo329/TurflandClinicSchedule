@@ -93,13 +93,24 @@ summary{cursor:pointer;font-weight:700}
 }
 @media print{
   body{background:#fff}
-  .site-header .auth-area,.main-nav,.site-footer,.no-print,.banner,.outages-side{display:none!important}
+  .site-header .auth-area,.main-nav,.site-footer,.no-print,.banner,.outages-side,.toolbar{display:none!important}
   .site-header{background:#fff;color:#000}
   .subtitle{color:#444}
+  .header-inner{max-width:none;padding:0 0 8px}
   .app-main{max-width:none;padding:0}
   .day-grid-wrap{overflow:visible}
-  .day-grid{grid-template-columns:repeat(5,1fr);min-width:0;gap:6px;font-size:.78rem}
-  .day-card{padding:6px}
+  .day-grid{grid-template-columns:repeat(5,1fr);min-width:0;gap:8px}
   .day-card,.card{box-shadow:none;break-inside:avoid}
-  .panels{grid-template-columns:1fr 1fr}
+  .day-card{padding:8px}
+  .panels{grid-template-columns:1fr 1fr;break-before:page}
+  /* 11x17 landscape: week fills one tabloid sheet */
+  body.print-landscape .day-grid{font-size:11pt}
+  body.print-landscape .day-card h3{font-size:14pt}
+  body.print-landscape .team-col li,body.print-landscape .plain-list li{font-size:10.5pt}
+  /* Letter portrait: same five-across row, scaled down */
+  body.print-portrait .day-grid{font-size:7.5pt;gap:5px}
+  body.print-portrait .day-card{padding:5px}
+  body.print-portrait .day-card h3{font-size:9pt}
+  body.print-portrait .team-col li,body.print-portrait .plain-list li{font-size:7.5pt}
+  body.print-portrait .clinic-total{padding:0 6px}
 }

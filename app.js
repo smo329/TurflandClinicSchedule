@@ -294,7 +294,11 @@ function weekToolbar(current, onChange, extra) {
   return bar;
 }
 function printWeek(orientation) {
-  $('print-page-style').textContent = '@page { size: ' + orientation + '; margin: 0.4in; }';
+  // Landscape is the 11x17 (tabloid) wall print; portrait is letter.
+  var size = orientation === 'landscape' ? '17in 11in' : '8.5in 11in';
+  $('print-page-style').textContent = '@page { size: ' + size + '; margin: 0.35in; }';
+  document.body.classList.remove('print-landscape', 'print-portrait');
+  document.body.classList.add('print-' + orientation);
   window.print();
 }
 function nameList(items) { // items: [{name, tag}]
@@ -345,8 +349,8 @@ function drawWeek(main, d) {
   var map = assignmentMap(d.assignments);
   main.appendChild(weekToolbar(d.weekStart, function (w) { state.weekStart = w; renderWeek(main); }, [
     el('span', { class: 'spacer' }),
-    el('button', { type: 'button', class: 'secondary', onclick: function () { printWeek('landscape'); } }, ['Print landscape']),
-    el('button', { type: 'button', class: 'secondary', onclick: function () { printWeek('portrait'); } }, ['Print portrait'])
+    el('button', { type: 'button', class: 'secondary', onclick: function () { printWeek('landscape'); } }, ['Print 11×17 landscape']),
+    el('button', { type: 'button', class: 'secondary', onclick: function () { printWeek('portrait'); } }, ['Print letter portrait'])
   ]));
 
   // half-day notes lookup (jsonb: object keyed variously, or array)
