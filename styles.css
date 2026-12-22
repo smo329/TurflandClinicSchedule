@@ -325,3 +325,7 @@ button.outages-side{border:0;cursor:pointer;font:inherit}
   .auth-area{position:fixed;left:0;right:0;bottom:0;z-index:55;background:var(--header-bg,#003a70);padding:8px 12px calc(8px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;gap:8px}
   .app-main{padding-bottom:76px}
 }
+@media (max-width:700px){
+  .account-wrap .nav-menu{top:auto;bottom:calc(100% + 6px);right:0;left:auto}
+  .auth-area .auth-form{position:fixed;left:0;right:0;bottom:52px;background:var(--header-bg,#003a70);padding:10px 12px;z-index:56}
+}
