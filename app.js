@@ -222,7 +222,7 @@ function renderAuth() {
     area.appendChild(el('span', { text: 'Signed in — no active editor profile.' }));
     area.appendChild(el('button', { class: 'secondary', type: 'button', onclick: signOut }, ['Sign out']));
   } else {
-    var userInput = el('input', { type: 'text', placeholder: 'Username', 'aria-label': 'Username', autocomplete: 'username', required: true });
+    var userInput = el('input', { type: 'text', placeholder: 'Username or backup email', 'aria-label': 'Username or backup email', autocomplete: 'username', required: true });
     var passInput = el('input', { type: 'password', placeholder: 'Password', 'aria-label': 'Password', autocomplete: 'current-password', required: true });
     var form = el('form', { 'aria-label': 'Editor sign in' }, [userInput, passInput,
       el('button', { type: 'submit' }, ['Editor sign in'])]);
@@ -241,7 +241,22 @@ function renderAuth() {
 }
 function signIn(username, password) {
   if (!username || !password) { showMessage('Enter a username and password.', 'warning'); return; }
-  var email = username.toLowerCase() + '@turfland.local';
+  var identifier = username.trim().toLowerCase();
+  if (identifier.indexOf('@') !== -1) {
+    // Backup email: resolve to the account's sign-in email first
+    fetch(cfg.SUPABASE_URL + '/functions/v1/manage-editors', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: cfg.SUPABASE_ANON_KEY,
+        Authorization: 'Bearer ' + cfg.SUPABASE_ANON_KEY },
+      body: JSON.stringify({ action: 'resolve-login', identifier: identifier })
+    }).then(function (r) { return r.json(); })
+      .then(function (data) { doSignIn((data && data.email) || identifier, password); })
+      .catch(function () { doSignIn(identifier, password); });
+    return;
+  }
+  doSignIn(identifier + '@turfland.local', password);
+}
+function doSignIn(email, password) {
   sb.auth.signInWithPassword({ email: email, password: password }).then(function (r) {
     if (r.error) throw r.error;
     showMessage('Signed in.', 'ok');
@@ -1941,7 +1956,7 @@ function callManageEditors(body) {
   return sb.auth.getSession().then(function (r) {
     var session = r.data && r.data.session;
     if (!session) throw new Error('Not signed in.');
-    return fetch(cfg.SUPABASE_URL + '/functions/v1/manage-editors', {
+    return fetch(cfg.cfg.SUPABASE_URL + '/functions/v1/manage-editors', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -2167,6 +2182,34 @@ function renderAccount(main) {
           showMessage('Display name saved.', 'ok');
         }).catch(function (e) { showMessage('Save failed: ' + errText(e), 'error'); });
     } }, ['Save name'])]));
+  card.appendChild(el('h3', { text: 'Username' }));
+  var usernameInput = el('input', { type: 'text', value: state.profile.username,
+    'aria-label': 'Username', autocomplete: 'username' });
+  card.appendChild(el('div', { class: 'toolbar' }, [usernameInput,
+    el('button', { type: 'button', onclick: function () {
+      var next = usernameInput.value.trim().toLowerCase();
+      if (next === state.profile.username) { showMessage('That is already your username.', 'warning'); return; }
+      callManageEditors({ action: 'change-username', new_username: next }).then(function () {
+        state.profile.username = next;
+        renderAuth(); renderAccount(main);
+        showMessage('Username changed to ' + next + '. Use it next time you sign in.', 'ok');
+      }).catch(function (e) { showMessage('Could not change username: ' + errText(e), 'error'); });
+    } }, ['Change username'])]));
+  card.appendChild(el('h3', { text: 'Backup email sign-in' }));
+  card.appendChild(el('p', { class: 'small muted',
+    text: 'Optional. If set, you can sign in with this email address instead of your username (same password).' }));
+  var backupInput = el('input', { type: 'email', value: state.profile.backup_email || '',
+    placeholder: 'you@example.com', 'aria-label': 'Backup email', autocomplete: 'email' });
+  card.appendChild(el('div', { class: 'toolbar' }, [backupInput,
+    el('button', { type: 'button', onclick: function () {
+      callManageEditors({ action: 'set-backup-email', backup_email: backupInput.value.trim() })
+        .then(function () {
+          state.profile.backup_email = backupInput.value.trim() || null;
+          showMessage(state.profile.backup_email
+            ? 'Backup email saved. You can sign in with it now.'
+            : 'Backup email removed.', 'ok');
+        }).catch(function (e) { showMessage('Could not save backup email: ' + errText(e), 'error'); });
+    } }, ['Save backup email'])]));
   card.appendChild(el('h3', { text: 'Color scheme' }));
   var themeRow = el('div', { class: 'toolbar theme-row' });
   THEMES.forEach(function (t) {

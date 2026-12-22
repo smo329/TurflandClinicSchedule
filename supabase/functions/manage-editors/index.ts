@@ -47,6 +47,9 @@ interface RequestBody {
   password?: string;
   display_name?: string;
   role?: string;
+  new_username?: string;
+  backup_email?: string;
+  identifier?: string;
 }
 
 Deno.serve(async (req: Request) => {
@@ -62,6 +65,25 @@ Deno.serve(async (req: Request) => {
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!supabaseUrl || !anonKey || !serviceRoleKey) {
     return fail("Server is missing Supabase configuration.", 500);
+  }
+
+  // ---- public: resolve a backup email to the account's sign-in email
+  let earlyBody: RequestBody | null = null;
+  try { earlyBody = await req.clone().json(); } catch { /* handled below */ }
+  if (earlyBody?.action === "resolve-login") {
+    const identifier = (earlyBody.identifier ?? "").trim().toLowerCase();
+    const admin0 = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+    if (identifier.includes("@")) {
+      const { data } = await admin0.from("profiles")
+        .select("username").ilike("backup_email", identifier).maybeSingle();
+      if (data?.username) {
+        return json({ ok: true, email: `${data.username}@${EMAIL_DOMAIN}` });
+      }
+    }
+    // Do not reveal whether the email exists; client falls back to it as-is.
+    return json({ ok: true, email: identifier });
   }
 
   // ---- authenticate caller: Bearer JWT -> user, then admin profile check
@@ -91,9 +113,10 @@ Deno.serve(async (req: Request) => {
   if (callerError) {
     return fail(`Could not verify admin access: ${callerError.message}`, 500);
   }
-  if (!callerProfile || callerProfile.role !== "admin" || !callerProfile.active) {
-    return fail("Only an active admin can manage editor accounts.", 403);
+  if (!callerProfile || !callerProfile.active) {
+    return fail("Only an active account can do that.", 403);
   }
+  const callerIsAdmin = callerProfile.role === "admin";
 
   // ---- parse + validate body
   let body: RequestBody;
@@ -108,7 +131,11 @@ Deno.serve(async (req: Request) => {
   const displayName = (body.display_name ?? "").trim();
   const role = (body.role ?? "").trim().toLowerCase();
 
-  const needsUsername = action !== "list";
+  const selfActions = ["change-username", "set-backup-email"];
+  if (!callerIsAdmin && !selfActions.includes(action)) {
+    return fail("Only an active admin can manage editor accounts.", 403);
+  }
+  const needsUsername = action !== "list" && !selfActions.includes(action);
   if (needsUsername && !USERNAME_RE.test(username)) {
     return fail(
       "Username must be 2-40 characters: lowercase letters, numbers, dot, underscore, or hyphen.",
@@ -263,6 +290,40 @@ Deno.serve(async (req: Request) => {
           return fail(`Could not update role: ${updateError.message}`, 500);
         }
         return json({ ok: true, editor: updated });
+      }
+
+      case "change-username": {
+        const newUsername = (body.new_username ?? "").trim().toLowerCase();
+        if (!USERNAME_RE.test(newUsername)) {
+          return fail("Username must be 2-40 characters: lowercase letters, numbers, dot, underscore, or hyphen.", 400);
+        }
+        const { profile: taken } = await findProfile(newUsername);
+        if (taken && taken.id !== callerId) {
+          return fail(`Username "${newUsername}" is already taken.`, 409);
+        }
+        const { error: authError } = await admin.auth.admin.updateUserById(callerId, {
+          email: `${newUsername}@${EMAIL_DOMAIN}`, email_confirm: true,
+        });
+        if (authError) return fail(`Could not change username: ${authError.message}`, 400);
+        const { error: profError } = await admin.from("profiles")
+          .update({ username: newUsername }).eq("id", callerId);
+        if (profError) return fail(`Sign-in updated but profile failed: ${profError.message}`, 500);
+        return json({ ok: true, username: newUsername });
+      }
+
+      case "set-backup-email": {
+        const backup = (body.backup_email ?? "").trim().toLowerCase();
+        if (backup && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(backup)) {
+          return fail("That does not look like an email address.", 400);
+        }
+        const { error } = await admin.from("profiles")
+          .update({ backup_email: backup || null }).eq("id", callerId);
+        if (error) {
+          return fail(error.message.includes("duplicate")
+            ? "That email is already a backup for another account."
+            : `Could not save backup email: ${error.message}`, 400);
+        }
+        return json({ ok: true, backup_email: backup || null });
       }
 
       default:
