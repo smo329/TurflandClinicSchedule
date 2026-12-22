@@ -302,6 +302,15 @@ function renderAuth() {
       signIn(userInput.value.trim(), passInput.value);
     });
     form.classList.add('auth-form');
+    var installBtn = el('button', { class: 'secondary install-btn', type: 'button',
+      text: 'Install app', onclick: function () {
+        if (window.__installPrompt) {
+          window.__installPrompt.prompt();
+          window.__installPrompt.userChoice.then(function () { window.__installPrompt = null; });
+        } else {
+          showMessage('To install: open your browser menu and choose "Add to Home Screen" / "Install app".', 'ok');
+        }
+      } });
     var toggle = el('button', { class: 'secondary auth-toggle', type: 'button', onclick: function () {
       area.classList.toggle('auth-open');
       if (area.classList.contains('auth-open')) userInput.focus();
@@ -3071,3 +3080,11 @@ function init() {
 document.addEventListener('DOMContentLoaded', init);
 
 })();
+
+window.addEventListener('beforeinstallprompt', function (e) {
+  e.preventDefault();
+  window.__installPrompt = e;
+});
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(function () {});
+}

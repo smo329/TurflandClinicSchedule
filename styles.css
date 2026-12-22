@@ -319,3 +319,9 @@ button.outages-side{border:0;cursor:pointer;font:inherit}
   .day-card.day-collapsed h3::after{content:'  ▸ tap to expand';font-size:.78rem;color:var(--muted);font-weight:600}
   .day-card.day-expanded h3::after{content:'  ▾';font-size:.85rem;color:var(--muted)}
 }
+.install-btn{display:none}
+@media (max-width:700px){
+  .install-btn{display:inline-block}
+  .auth-area{position:fixed;left:0;right:0;bottom:0;z-index:55;background:var(--header-bg,#003a70);padding:8px 12px calc(8px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;gap:8px}
+  .app-main{padding-bottom:76px}
+}
