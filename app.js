@@ -1010,14 +1010,25 @@ function renderProvider(main) {
   state.statuses.filter(function (s) { return s.active !== false; }).forEach(function (s) {
     statusSel.appendChild(el('option', { value: s.id, text: s.name }));
   });
-  var monthSel = el('select', { 'aria-label': 'Filter by month' });
-  monthSel.appendChild(el('option', { value: '', text: 'All months' }));
-  var now = new Date();
-  for (var i = -12; i <= 12; i++) {
-    var d = new Date(now.getFullYear(), now.getMonth() + i, 1);
-    var val = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
-    monthSel.appendChild(el('option', { value: val, text: MONTHS[d.getMonth()] + ' ' + d.getFullYear() }));
+  var fySel = el('select', { 'aria-label': 'Filter by fiscal year' });
+  var curFY = currentFiscalYear();
+  for (var fy = curFY - 1; fy <= curFY + 1; fy++) {
+    fySel.appendChild(el('option', { value: String(fy),
+      text: 'FY' + String(fy).slice(2) + (fy === curFY ? ' (current)' : '') }));
   }
+  fySel.value = String(curFY);
+  var monthSel = el('select', { 'aria-label': 'Filter by month' });
+  function fillMonths() {
+    clear(monthSel);
+    monthSel.appendChild(el('option', { value: '', text: 'All months' }));
+    var fy = Number(fySel.value);
+    for (var i = 0; i < 12; i++) {
+      var d = new Date(fy - 1, 6 + i, 1);
+      var val = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+      monthSel.appendChild(el('option', { value: val, text: MONTHS[d.getMonth()] + ' ' + d.getFullYear() }));
+    }
+  }
+  fillMonths();
   var results = el('div', { 'aria-live': 'polite' });
   var currentRows = [];
   var dayOutRef = null, totalsOutRef = null;
@@ -1026,6 +1037,7 @@ function renderProvider(main) {
     clear(results);
     if (!sel.value) { results.appendChild(el('p', { class: 'muted', text: 'Choose a person to see their schedule.' })); return; }
     var rows = currentRows.filter(function (a) {
+      if (fiscalYearOfISO(a.date) !== Number(fySel.value)) return false;
       if (statusSel.value && String(a.status_id) !== statusSel.value) return false;
       if (monthSel.value && a.date.slice(0, 7) !== monthSel.value) return false;
       return true;
@@ -1087,11 +1099,13 @@ function renderProvider(main) {
   sel.addEventListener('change', loadPerson);
   statusSel.addEventListener('change', drawResults);
   monthSel.addEventListener('change', drawResults);
+  fySel.addEventListener('change', function () { fillMonths(); drawResults(); });
 
   card.appendChild(el('div', { class: 'toolbar' }, [
     el('label', null, ['Search ', search]),
     el('label', null, ['Person ', sel]),
     el('label', null, ['Status ', statusSel]),
+    el('label', null, ['Fiscal year ', fySel]),
     el('label', null, ['Month ', monthSel])
   ]));
   main.appendChild(card);
