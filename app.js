@@ -285,6 +285,7 @@ function callManageEditors(body) {
 }
 // ---------- auth ----------
 function renderAuth() {
+  document.querySelectorAll('.account-menu').forEach(function (m) { m.remove(); });
   var area = $('auth-area'); clear(area);
   if (!configReady) { area.appendChild(el('span', { text: 'Setup pending' })); return; }
   if (state.user && state.profile) {
