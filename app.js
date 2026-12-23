@@ -2539,7 +2539,8 @@ function renderTemplate(main) {
 
     // Rotation block templates (FM1, FM2, Peds, ...)
     var rotCard = el('section', { class: 'card' });
-    rotCard.appendChild(el('h3', { text: 'Rotation block templates' }));
+    var rotHead = el('h3', { text: 'Rotation block templates' });
+    rotCard.appendChild(rotHead);
     rotCard.appendChild(el('p', { class: 'muted small',
       text: 'A standard week for a rotation (FM1, FM2, Peds…). Set the pattern once, then apply it to a resident for a block or date range. Known rules are pre-filled: Peds = Pediatrics Thu AM, Prenatal = Tue AM.' }));
     var rotBody = el('div');
@@ -2854,7 +2855,19 @@ function renderTemplate(main) {
     stackGrid(table);
     function applyTypeFilter() {
       var t = typeSel.value;
-      rotCard.style.display = t === 'Resident' ? '' : 'none';
+      if (t === 'Resident') {
+        rotCard.style.display = ''; rotBody.style.display = '';
+        rotHead.textContent = 'Rotation block templates';
+      } else if (!t) {
+        rotCard.style.display = ''; rotBody.style.display = 'none';
+        rotHead.textContent = 'Rotation block templates ▸ (select Resident above to open)';
+        rotHead.style.cursor = 'pointer';
+        rotHead.onclick = function () {
+          typeSel.value = 'Resident'; applyTypeFilter();
+        };
+      } else {
+        rotCard.style.display = 'none';
+      }
       table.querySelectorAll('tr[data-type]').forEach(function (r) {
         r.style.display = (!t || r.getAttribute('data-type') === t) ? '' : 'none';
       });
