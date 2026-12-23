@@ -3200,8 +3200,37 @@ function renderChangeLog(main) {
   clear(main);
   var card = el('section', { class: 'card' });
   card.appendChild(el('h2', { text: 'Change Log' }));
+  var tech = el('input', { type: 'checkbox', 'aria-label': 'Show technical details' });
+  card.appendChild(el('label', { class: 'toolbar' }, [tech, ' Show technical details']));
   var body = el('div'); body.appendChild(el('p', { class: 'loading', text: 'Loading…' }));
   card.appendChild(body); main.appendChild(card);
+  var TABLE_LABELS = { assignments: 'Schedule', people: 'People', coverage_notes: 'Absence coverage',
+    default_patterns: 'Master Template', inpatient_coverage: 'Inpatient Coverage',
+    rotation_templates: 'Rotation templates' };
+  function plainDetail(r) {
+    var d = r.new_value || r.old_value || {};
+    var old = r.old_value || {}, nw = r.new_value || {};
+    var who = d.person_id && state.peopleById[d.person_id] ? personName(d.person_id) : '';
+    var status = d.status_id && state.statusById[d.status_id] ? state.statusById[d.status_id].name : '';
+    var oldStatus = old.status_id && state.statusById[old.status_id] ? state.statusById[old.status_id].name : '';
+    if (r.table_name === 'assignments') {
+      var when = d.date ? fmtShort(d.date) + ' ' + (d.half || '') : '';
+      if (!r.old_value) return who + ' set to ' + status + ' on ' + when;
+      if (!r.new_value) return who + ' cleared (' + oldStatus + ') on ' + when;
+      return who + ' changed ' + oldStatus + ' → ' + status + ' on ' + when;
+    }
+    if (r.table_name === 'default_patterns') {
+      return who + ' template ' + (DAY_NAMES[(d.weekday || 1) - 1] || '') + ' ' + (d.half || '') +
+        ' set to ' + status + (d.week_group && d.week_group !== 'all' ? ' (' + d.week_group + ')' : '');
+    }
+    if (r.table_name === 'inpatient_coverage') {
+      return 'Inpatient ' + (d.date ? fmtShort(d.date) : '') + ': ' + (who || 'cleared');
+    }
+    if (r.table_name === 'people') return (d.display_name || who || 'Person') + ' updated';
+    if (r.table_name === 'coverage_notes') return who + ' absence note/coverage updated';
+    if (r.table_name === 'rotation_templates') return 'Template ' + (d.name || '') + ' updated';
+    return TABLE_LABELS[r.table_name] || r.table_name || '';
+  }
   Promise.all([
     sb.from('change_log').select('*').order('created_at', { ascending: false }).limit(200),
     sb.from('profiles').select('id,display_name,username')
@@ -3209,27 +3238,37 @@ function renderChangeLog(main) {
     if (res[0].error) throw res[0].error;
     var names = {};
     (res[1].data || []).forEach(function (pr) { names[pr.id] = pr.display_name || pr.username; });
-    clear(body);
     var rows = res[0].data || [];
-    if (!rows.length) { body.appendChild(el('p', { class: 'muted', text: 'No changes recorded yet.' })); return; }
-    var table = el('table', { 'aria-label': 'Change log' });
-    table.appendChild(el('tr', null, ['When', 'Who', 'Table', 'Action', 'Details'].map(function (h) {
-      return el('th', { text: h, scope: 'col' }); })));
-    rows.forEach(function (r) {
-      var detail = '';
-      try {
-        var d = r.new_value || r.old_value || r.new_data || r.old_data || {};
-        detail = Object.keys(d).slice(0, 6).map(function (k) { return k + ': ' + d[k]; }).join(', ');
-      } catch (e) {}
-      table.appendChild(el('tr', null, [
-        el('td', { text: r.created_at ? new Date(r.created_at).toLocaleString() : '' }),
-        el('td', { text: names[r.actor] || names[r.changed_by] || r.actor || r.changed_by || '' }),
-        el('td', { text: r.table_name || '' }),
-        el('td', { text: r.action || r.operation || (r.old_value && r.new_value ? 'update' : r.new_value ? 'insert' : 'delete') }),
-        el('td', { class: 'small', text: detail })
-      ]));
-    });
-    body.appendChild(el('div', { class: 'table-wrap' }, [table]));
+    function draw() {
+      clear(body);
+      if (!rows.length) { body.appendChild(el('p', { class: 'muted', text: 'No changes recorded yet.' })); return; }
+      var table = el('table', { 'aria-label': 'Change log' });
+      table.appendChild(el('tr', null, (tech.checked
+        ? ['When', 'Who', 'Table', 'Action', 'Details'] : ['When', 'Who', 'What changed']).map(function (h) {
+        return el('th', { text: h, scope: 'col' }); })));
+      rows.forEach(function (r) {
+        var when = r.created_at ? new Date(r.created_at).toLocaleString() : '';
+        var who = names[r.actor] || names[r.changed_by] || '';
+        if (tech.checked) {
+          var d = r.new_value || r.old_value || {};
+          var detail = Object.keys(d).slice(0, 6).map(function (k) { return k + ': ' + d[k]; }).join(', ');
+          table.appendChild(el('tr', null, [
+            el('td', { text: when }), el('td', { text: who }),
+            el('td', { text: r.table_name || '' }),
+            el('td', { text: r.old_value && r.new_value ? 'update' : r.new_value ? 'insert' : 'delete' }),
+            el('td', { class: 'small', text: detail })
+          ]));
+        } else {
+          table.appendChild(el('tr', null, [
+            el('td', { text: when }), el('td', { text: who }),
+            el('td', { text: plainDetail(r) })
+          ]));
+        }
+      });
+      body.appendChild(el('div', { class: 'table-wrap' }, [table]));
+    }
+    tech.addEventListener('change', draw);
+    draw();
   }).catch(function (e) { clear(body); body.appendChild(el('p', { class: 'error-text', text: errText(e) })); });
 }
 
