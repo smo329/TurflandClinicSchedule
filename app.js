@@ -3506,6 +3506,12 @@ if ('serviceWorker' in navigator) {
 
 // Arrow keys change week on Week / Edit Week views
 document.addEventListener('keydown', function (e) {
+  var tag0 = (e.target && e.target.tagName) || '';
+  if (state.view === 'week' && !/INPUT|TEXTAREA|SELECT/.test(tag0) && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    if (e.key.toLowerCase() === 'o') { var b = document.querySelector('.outages-side:not(.rotations-side)'); if (b) b.click(); return; }
+    if (e.key.toLowerCase() === 'r') { var b2 = document.querySelector('.rotations-side'); if (b2) b2.click(); return; }
+    if (e.key === 'Escape') { document.querySelectorAll('.side-drawer.open').forEach(function (d) { d.classList.remove('open'); }); return; }
+  }
   if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
   var tag = (e.target && e.target.tagName) || '';
   if (/INPUT|TEXTAREA|SELECT/.test(tag) || e.target.isContentEditable) return;
