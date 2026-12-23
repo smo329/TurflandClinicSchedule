@@ -3503,48 +3503,19 @@ if ('serviceWorker' in navigator) {
 }
 
 
-// ---------- keyboard shortcuts ----------
+
+// Arrow keys change week on Week / Edit Week views
 document.addEventListener('keydown', function (e) {
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
   var tag = (e.target && e.target.tagName) || '';
-  var typing = /INPUT|TEXTAREA/.test(tag) || e.target.isContentEditable;
-  if (e.key === '?' && !typing) {
-    e.preventDefault();
-    var old = document.querySelector('.shortcut-help');
-    if (old) { old.remove(); return; }
-    var help = document.createElement('div');
-    help.className = 'modal-overlay shortcut-help';
-    help.innerHTML = '<div class="card modal-box"><h3>Keyboard shortcuts</h3>' +
-      '<p><b>1–4</b> Week · Resident Blocks · Provider Search · Coverage</p>' +
-      '<p><b>E</b> Edit Week &nbsp; <b>M</b> Master Template &nbsp; <b>I</b> Inpatient</p>' +
-      '<p><b>[</b> / <b>]</b> previous / next week</p>' +
-      '<p><b>Arrow keys</b> move between cells in Edit Week / Master Template</p>' +
-      '<p><b>?</b> this help &nbsp; <b>Esc</b> close</p></div>';
-    help.addEventListener('click', function () { help.remove(); });
-    document.body.appendChild(help);
-    return;
-  }
-  if (e.key === 'Escape') {
-    document.querySelectorAll('.shortcut-help,.modal-overlay').forEach(function (m) { m.remove(); });
-    return;
-  }
-  if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
-  var views = { '1': 'week', '2': 'blocks', '3': 'provider', '4': 'coverage' };
-  if (isEditor()) { views.e = 'edit'; views.m = 'template'; views.i = 'inpatient'; }
-  var v = views[e.key.toLowerCase()];
-  if (v && tag !== 'SELECT') { state.view = v; showMessage(''); renderNav(); renderView(); return; }
-  if ((e.key === '[' || e.key === ']') && tag !== 'SELECT') {
-    var delta = e.key === ']' ? 7 : -7;
-    if (state.view === 'week') { state.weekStart = addDaysISO(state.weekStart, delta); storeWeek('turfland-week', state.weekStart); renderView(); }
-    else if (state.view === 'edit') { state.editWeekStart = addDaysISO(state.editWeekStart, delta); storeWeek('turfland-edit-week', state.editWeekStart); renderView(); }
-    return;
-  }
-  if (/^Arrow/.test(e.key) && tag === 'SELECT') {
-    var selects = Array.prototype.slice.call(document.querySelectorAll('.edit-grid-wrap select'));
-    var idx = selects.indexOf(e.target);
-    if (idx === -1) return;
-    var perRow = 10;
-    var next = idx + (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 :
-      e.key === 'ArrowDown' ? perRow : -perRow);
-    if (selects[next]) { e.preventDefault(); selects[next].focus(); }
+  if (/INPUT|TEXTAREA|SELECT/.test(tag) || e.target.isContentEditable) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  var delta = e.key === 'ArrowRight' ? 7 : -7;
+  if (state.view === 'week') {
+    state.weekStart = addDaysISO(state.weekStart, delta);
+    storeWeek('turfland-week', state.weekStart); renderView();
+  } else if (state.view === 'edit') {
+    state.editWeekStart = addDaysISO(state.editWeekStart, delta);
+    storeWeek('turfland-edit-week', state.editWeekStart); renderView();
   }
 });
