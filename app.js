@@ -2065,9 +2065,20 @@ function renderPeopleEditor(main) {
     var end = textField('End date', p.end_date, { type: 'date' });
     var active = selectField('Active', [['true', 'Yes'], ['false', 'No']], p.active === false ? 'false' : 'true');
     formCard.appendChild(el('div', { class: 'field-row' }, [displayName.wrap, type.wrap, team.wrap, teamRaw.wrap]));
-    formCard.appendChild(el('div', { class: 'field-row' }, [pgyStartFY.wrap, start.wrap, end.wrap, active.wrap]));
+    var staysPgy4 = el('input', { type: 'checkbox', 'aria-label': 'Stays for PGY4' });
+    staysPgy4.checked = !!p.stays_pgy4;
+    var staysWrap = el('div', { class: 'field' }, [
+      el('label', { text: 'PGY4' }),
+      el('label', { class: 'toolbar' }, [staysPgy4, ' Stays for PGY4 (chief / incoming PGY4)'])
+    ]);
+    formCard.appendChild(el('div', { class: 'field-row' }, [pgyStartFY.wrap, staysWrap, start.wrap, end.wrap, active.wrap]));
+    var pgyHint = el('p', { class: 'muted small',
+      text: 'Most PGY3s graduate — leave “Stays for PGY4” unchecked and they show as Graduated instead of moving to PGY4. For a PGY4 joining from elsewhere, set PGY1 fiscal year three years before they arrive (e.g. arriving Jul 2027 = PGY1 FY2025) and check the box.' });
+    formCard.appendChild(pgyHint);
     function syncConditionalFields() {
       pgyStartFY.wrap.style.display = type.input.value === 'Resident' ? '' : 'none';
+      staysWrap.style.display = type.input.value === 'Resident' ? '' : 'none';
+      pgyHint.style.display = type.input.value === 'Resident' ? '' : 'none';
       teamRaw.wrap.style.display = team.input.value === '__other' ? '' : 'none';
     }
     type.input.addEventListener('change', syncConditionalFields);
@@ -2087,6 +2098,7 @@ function renderPeopleEditor(main) {
           pgy: pgyStartFY.input.value === '' ? null : Math.max(1, currentFiscalYear() - (+pgyStartFY.input.value) + 1),
           start_date: start.input.value || null,
           end_date: end.input.value || null,
+          stays_pgy4: type.input.value === 'Resident' ? staysPgy4.checked : false,
           active: active.input.value === 'true'
         };
         if (!payload.display_name) { showMessage('Name is required.', 'warning'); return; }
