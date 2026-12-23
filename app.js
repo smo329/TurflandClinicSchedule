@@ -267,6 +267,22 @@ function assignmentMap(rows) {
   return map;
 }
 
+function callManageEditors(body) {
+  return sb.auth.getSession().then(function (r) {
+    var token = r.data && r.data.session && r.data.session.access_token;
+    return fetch(cfg.SUPABASE_URL + '/functions/v1/manage-editors', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: cfg.SUPABASE_ANON_KEY,
+        Authorization: 'Bearer ' + token },
+      body: JSON.stringify(body)
+    });
+  }).then(function (r) {
+    return r.json().catch(function () { return {}; }).then(function (data) {
+      if (!r.ok) throw new Error(data.error || ('Request failed (' + r.status + ')'));
+      return data;
+    });
+  });
+}
 // ---------- auth ----------
 function renderAuth() {
   var area = $('auth-area'); clear(area);
