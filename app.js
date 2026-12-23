@@ -575,7 +575,7 @@ function drawWeek(main, d) {
     (function (di) {
       var date = addDaysISO(d.weekStart, di);
       var isToday = date === todayISO();
-      var card = el('section', { class: 'day-card' + (isToday ? ' day-expanded' : ' day-collapsed'),
+      var card = el('section', { class: 'day-card' + (isToday ? ' day-expanded day-today' : ' day-collapsed'),
         'aria-label': DAY_NAMES[di] + ' ' + fmtDate(date) });
       var dayHead = el('h3', { text: DAY_NAMES[di] + ' · ' + fmtDate(date) +
         (isToday ? ' (today)' : '') });
@@ -3202,3 +3202,4 @@ window.addEventListener('beforeinstallprompt', function (e) {
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(function () {});
 }
+
