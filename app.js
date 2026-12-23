@@ -2482,6 +2482,8 @@ function renderTemplate(main) {
     var typeSel = el('select', { 'aria-label': 'Provider type' });
     typeSel.appendChild(el('option', { value: '', text: 'All types' }));
     TYPES.forEach(function (t) { typeSel.appendChild(el('option', { value: t, text: t })); });
+    typeSel.value = state.templateType || '';
+    typeSel.addEventListener('change', function () { state.templateType = typeSel.value; });
     var stampMsg = el('p', { class: 'small', 'aria-live': 'polite' });
     var stampBtn = el('button', { type: 'button', text: 'Stamp template', onclick: function () {
       var start = mondayOfISO(fromWeek.value), end = mondayOfISO(toWeek.value);
