@@ -369,3 +369,10 @@ button.outages-side{border:0;cursor:pointer;font:inherit}
 .swipe-hint{display:none;text-align:center}
 @media (max-width:700px){.swipe-hint{display:block}}
 @media (max-width:700px){.print-btn{display:none!important}}
+.print-portrait-wrap{display:none}
+@media print{
+  body.print-portrait .print-portrait-wrap{display:block}
+  .pt-header{text-align:center;margin-bottom:8px}
+  .pt-title{font-size:18pt;font-weight:800}
+  .pt-subtitle{font-size:11pt;color:#333}
+}

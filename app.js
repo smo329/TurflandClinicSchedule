@@ -701,7 +701,12 @@ function drawWeek(main, d) {
     return list.slice().sort(function (x, y) { return sortPeople(x.sort, y.sort); })
       .map(function (x) { return x.name; }).join('\n') || 'None';
   }
-  var pt = el('table', { class: 'print-portrait-table', 'aria-hidden': 'true' });
+  var ptWrap = el('div', { class: 'print-portrait-wrap', 'aria-hidden': 'true' });
+  ptWrap.appendChild(el('div', { class: 'pt-header' }, [
+    el('div', { class: 'pt-title', text: 'Turfland Clinic Schedule' }),
+    el('div', { class: 'pt-subtitle', text: 'UKHC Family Medicine · Week of ' + fmtDate(d.weekStart) + ' – ' + fmtDate(addDaysISO(d.weekStart, 4)) })
+  ]));
+  var pt = el('table', { class: 'print-portrait-table' });
   var headRow = el('tr');
   for (var hi = 0; hi < 5; hi++) {
     headRow.appendChild(el('th', { class: 'pt-day', text: DAY_NAMES[hi] + ', ' + fmtShort(addDaysISO(d.weekStart, hi)) }));
@@ -749,7 +754,8 @@ function drawWeek(main, d) {
       text: 'Inpatient: ' + (Object.keys(names).join(', ') || 'None') }));
   }
   pt.appendChild(inRow);
-  main.appendChild(pt);
+  ptWrap.appendChild(pt);
+  main.appendChild(ptWrap);
 
   // Landscape print sheet: 11x17 table in the sheet's horizontal style + QR
   var lt = el('div', { class: 'print-landscape-sheet', 'aria-hidden': 'true' });
