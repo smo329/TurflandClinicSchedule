@@ -2526,6 +2526,20 @@ function renderTemplate(main) {
             }).catch(function (e) { showMessage('Delete failed: ' + errText(e), 'error'); });
           } })
         ]));
+        var curTemplate = templates.filter(function (x) { return x.id === tSel.value; })[0];
+        if (curTemplate) {
+          var notesBox = el('textarea', { rows: 3, class: 'template-notes',
+            'aria-label': 'Template notes', placeholder: 'Rotation notes…' });
+          notesBox.value = curTemplate.notes || '';
+          rotBody.appendChild(el('div', { class: 'toolbar' }, [notesBox,
+            el('button', { type: 'button', class: 'secondary', text: 'Save notes', onclick: function () {
+              sb.from('rotation_templates').update({ notes: notesBox.value.trim() || null })
+                .eq('id', curTemplate.id).then(function (r) {
+                  if (r.error) throw r.error;
+                  showMessage('Template notes saved.', 'ok');
+                }).catch(function (e) { showMessage('Save failed: ' + errText(e), 'error'); });
+            } })]));
+        }
         var cellMap = {};
         cells.forEach(function (c) {
           if (c.template_id === tSel.value) cellMap[c.weekday + '|' + c.half] = c.status_id;

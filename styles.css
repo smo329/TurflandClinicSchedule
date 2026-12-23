@@ -341,3 +341,4 @@ button.outages-side{border:0;cursor:pointer;font:inherit}
 @media (max-width:700px){
   .clinic-total{margin-right:34px}
 }
+.template-notes{flex:1;min-width:280px}
