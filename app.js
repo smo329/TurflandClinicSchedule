@@ -368,6 +368,7 @@ function loadProfile() {
       return sb.auth.signOut().then(function () { state.user = null; });
     }
     state.profile = r.data;
+    applyTheme(state.profile.theme || 'uk-blue');
   }).catch(function (e) {
     state.profile = null;
     showMessage('Could not load your editor profile: ' + errText(e), 'error');
