@@ -510,10 +510,20 @@ function bindWeekSwipe() {
   if (weekSwipeBound) return; weekSwipeBound = true;
   var startX = null, startY = null;
   document.addEventListener('touchstart', function (e) {
+    startX = null; startY = null;
     if (state.view !== 'week' || !window.matchMedia('(max-width: 700px)').matches) return;
+    if (e.touches && e.touches.length > 1) return; // pinch, not a swipe
     try { if (localStorage.getItem('turfland-swipe-off') === '1') return; } catch (err) {}
+    // A sideways drag that starts on the tab bar, header, a menu/drawer/modal,
+    // a control, or a sideways-scrolling table is scrolling/using that thing,
+    // not swiping the week (tab bar scroll would otherwise flip the week).
+    var el = e.target;
+    if (el && el.closest && el.closest(
+      '.site-header, .nav-menu, .side-drawer, .modal-overlay, .table-wrap, ' +
+      'button, a, input, select, textarea, label')) return;
     var t = e.changedTouches[0]; startX = t.clientX; startY = t.clientY;
   }, { passive: true });
+  document.addEventListener('touchcancel', function () { startX = null; startY = null; }, { passive: true });
   document.addEventListener('touchend', function (e) {
     if (startX === null || state.view !== 'week') return;
     var t = e.changedTouches[0];
