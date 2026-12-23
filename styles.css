@@ -342,3 +342,4 @@ button.outages-side{border:0;cursor:pointer;font:inherit}
   .clinic-total{margin-right:34px}
 }
 .template-notes{flex:1;min-width:280px}
+.side-drawer-close{position:sticky;top:-14px;z-index:5;display:block;width:calc(100% + 28px);margin:-14px -14px 12px;padding:12px 14px;text-align:right;background:var(--bg,#f4f6f9);border:none;border-bottom:1px solid var(--border,#d5dde6);border-radius:0;color:var(--ink);font-weight:700}
