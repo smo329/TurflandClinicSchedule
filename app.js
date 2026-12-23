@@ -2904,12 +2904,18 @@ function renderInpatient(main) {
   var curFY = currentFiscalYear();
   if (!state.inpatientFY) state.inpatientFY = curFY;
   var fySel = el('select', { 'aria-label': 'Fiscal year' });
-  for (var fy = curFY - 1; fy <= curFY + 2; fy++) {
+  var maxFY = Math.max(curFY + 2, state.inpatientFY);
+  try { maxFY = Math.max(maxFY, +(localStorage.getItem('turfland-inpatient-maxfy') || 0)); } catch (e) {}
+  for (var fy = curFY - 1; fy <= maxFY; fy++) {
     fySel.appendChild(el('option', { value: String(fy), text: 'FY' + String(fy).slice(2) + (fy === curFY ? ' (current)' : '') }));
   }
   fySel.value = String(state.inpatientFY);
   fySel.addEventListener('change', function () { state.inpatientFY = +fySel.value; renderInpatient(main); });
-  main.insertBefore(el('div', { class: 'toolbar' }, [el('label', { text: 'Fiscal year ' }), fySel]), wrap);
+  main.insertBefore(el('div', { class: 'toolbar' }, [el('label', { text: 'Fiscal year ' }), fySel,
+    el('button', { type: 'button', class: 'secondary', text: 'Add FY' + String(maxFY + 1).slice(2), onclick: function () {
+      try { localStorage.setItem('turfland-inpatient-maxfy', String(maxFY + 1)); } catch (e) {}
+      state.inpatientFY = maxFY + 1; renderInpatient(main);
+    } })]), wrap);
   var fyStartYear = state.inpatientFY - 1;
   var fyStart = fyStartYear + '-07-01', fyEnd = (fyStartYear + 1) + '-06-30';
   sb.from('inpatient_coverage').select('*').gte('date', fyStart).lte('date', fyEnd)
