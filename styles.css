@@ -360,3 +360,7 @@ button.outages-side{border:0;cursor:pointer;font:inherit}
 @media (max-width:700px){
   .account-menu{position:fixed;left:12px;right:12px;bottom:64px;top:auto;z-index:300}
 }
+@media (max-width:700px){
+  .header-inner{justify-content:center;text-align:center}
+  .site-header h1{text-align:center}
+}
