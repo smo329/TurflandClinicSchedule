@@ -133,14 +133,14 @@ summary{cursor:pointer;font-weight:700}
   .pl-teams{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
   .pl-team-head{box-sizing:border-box;min-width:0;overflow:hidden;text-align:center;font-weight:700;font-size:10pt;border-top:1px solid #999;border-bottom:1px solid #999;border-left:1px solid #999}
   .pl-team-head:first-child{border-left:none}
-  .pl-team-names{box-sizing:border-box;white-space:pre-line;overflow-wrap:anywhere;min-width:0;padding:2px 3px 2px 7px;text-indent:-4px;min-height:40px;border-left:1px solid #ccc;font-size:9.5pt;line-height:1.3}
+  .pl-team-names{box-sizing:border-box;white-space:pre-line;overflow-wrap:normal;word-break:normal;hyphens:none;min-width:0;padding:2px 2px;min-height:40px;border-left:1px solid #ccc;font-size:8.5pt;line-height:1.25;letter-spacing:-.2px}
   .pl-team-names:first-child{border-left:none}
   .pl-label{display:block;font-weight:700;padding:3px 4px 0}
   .pl-names{display:block;white-space:pre-line;padding:0 4px 2px}
   .pl-two{display:flex}
   .pl-two>span{flex:1}
   .pl-inpatient{background:#00e5ee;font-weight:700;text-align:center;padding:4px;margin-top:auto}
-  .pl-qr{display:flex;justify-content:center;align-items:center;gap:18px;margin-top:14px;text-align:center;font-size:13pt}
+  .pl-qr{display:flex;justify-content:center;align-items:center;gap:18px;margin:14px auto 0;text-align:center;font-size:13pt;border:3px solid #000;border-radius:10px;padding:10px 22px;width:fit-content}
   .pl-qr img{width:96px;height:96px}
   body.print-portrait .print-portrait-table{display:table;width:100%;border-collapse:collapse;table-layout:fixed;font-size:6pt;line-height:1.1}
   .print-portrait-table th,.print-portrait-table td{border:1px solid #333;padding:1px 2px;vertical-align:top;position:relative}
