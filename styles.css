@@ -390,3 +390,4 @@ button.outages-side{border:0;cursor:pointer;font:inherit}
   .pl-holiday{text-align:center;font-weight:800;font-size:14pt;padding:8px 4px;background:#fff3cd;border-bottom:1px solid #999}
   .pt-holiday{text-align:center;font-weight:800;background:#fff3cd;font-size:8pt}
 }
+.warn-line{margin:2px 0;color:#8a5a00}

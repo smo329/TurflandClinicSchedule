@@ -1763,7 +1763,50 @@ function drawEditWeek(main, d) {
     table.appendChild(ratioRow);
     ratioWrap.appendChild(el('div', { class: 'table-wrap' }, [table]));
   }
+  var warnWrap = el('div', { class: 'card warn-card' });
+  main.appendChild(warnWrap);
+  function drawWarnings() {
+    clear(warnWrap);
+    var warnings = [];
+    for (var di = 0; di < 5; di++) {
+      var date = addDaysISO(d.weekStart, di);
+      ['AM', 'PM'].forEach(function (half) {
+        var residents = 0, preceptors = 0, inpatient = [];
+        state.people.forEach(function (person) {
+          var a = map[person.id + '|' + date + '|' + half];
+          if (!a) return;
+          var st = state.statusById[a.status_id];
+          if (!st) return;
+          if (person.type === 'Resident' && isClinicStatus(st)) residents++;
+          if (hasComponent(st, ['Preceptor'])) preceptors++;
+          if (hasComponent(st, ['Inpatient'])) inpatient.push(person);
+        });
+        var label = DAY_NAMES[di] + ' ' + fmtShort(date) + ' ' + half;
+        if (residents && !preceptors) warnings.push(label + ': ' + residents + ' resident(s) in clinic, no preceptor');
+        else if (preceptors && residents / preceptors > 3) warnings.push(label + ': ratio ' + (Math.round(residents / preceptors * 100) / 100) + ':1 over 3:1');
+        if (inpatient.length > 1) warnings.push(label + ': multiple inpatient — ' + inpatient.map(function (x) { return personName(x.id); }).join(', '));
+      });
+    }
+    // Coverage: coverer also Out that week, absence with no coverer
+    var derived = derivedAbsences(d);
+    d.coverageNotes.forEach(function (c) {
+      var names = (c.coverage_text || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+      names.forEach(function (n) {
+        var base = n.replace(/ \(PGY[0-9]\)$/, '');
+        var coverer = state.people.filter(function (x) { return x.display_name === base; })[0];
+        if (coverer && derived[coverer.id]) warnings.push(personName(c.person_id) + ': coverer ' + n + ' is also out this week');
+      });
+    });
+    Object.keys(derived).forEach(function (pid) {
+      var cov = d.coverageNotes.filter(function (c) { return c.person_id === pid; })[0];
+      if (!cov || !(cov.coverage_text || '').trim()) warnings.push(personName(pid) + ': out with no coverage assigned');
+    });
+    warnWrap.appendChild(el('h3', { text: warnings.length ? '⚠ Conflicts (' + warnings.length + ')' : '✓ No conflicts' }));
+    warnings.slice(0, 30).forEach(function (w) { warnWrap.appendChild(el('p', { class: 'small warn-line', text: w })); });
+    if (warnings.length > 30) warnWrap.appendChild(el('p', { class: 'muted small', text: '…and ' + (warnings.length - 30) + ' more' }));
+  }
   drawRatio();
+  drawWarnings();
 
   // Auto-rule suggestions (fill blanks only, never overwrite)
   var outStatus = state.statuses.filter(function (s) { return s.name === 'Out'; })[0];
@@ -1879,7 +1922,7 @@ function drawEditWeek(main, d) {
                   if (saved) {
                     map[person.id + '|' + date + '|' + half] =
                       { person_id: person.id, date: date, half: half, status_id: sel.value };
-                    drawRatio();
+                    drawRatio(); drawWarnings(); drawWarnings();
                   } else {
                     sel.value = prevFaoId;
                   }
@@ -1911,7 +1954,7 @@ function drawEditWeek(main, d) {
                 statusLine.textContent = 'Saved ' + person.display_name + ' ' + DAY_NAMES[di2] + ' ' + half + '.';
                 if (sel.value) map[person.id + '|' + date + '|' + half] = { person_id: person.id, date: date, half: half, status_id: sel.value };
                 else delete map[person.id + '|' + date + '|' + half];
-                drawRatio();
+                drawRatio(); drawWarnings();
                 if (absenceChange) {
                   // Refresh so the Absence Coverage Notes list below picks up
                   // the new/removed absence without a manual reload.
