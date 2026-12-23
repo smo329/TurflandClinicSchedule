@@ -734,6 +734,12 @@ function drawWeek(main, d) {
     var band = el('tr');
     for (var bi = 0; bi < 5; bi++) band.appendChild(el('th', { class: 'pt-band', text: half }));
     pt.appendChild(band);
+    var holRow = el('tr');
+    for (var hbi = 0; hbi < 5; hbi++) {
+      var hh = halves[hbi + '|' + half];
+      holRow.appendChild(el('td', { class: hh.holiday ? 'pt-holiday' : '', text: hh.holiday || '' }));
+    }
+    pt.appendChild(holRow);
     TEAMS.forEach(function (team) {
       var tr = el('tr');
       for (var di2 = 0; di2 < 5; di2++) {
@@ -794,6 +800,7 @@ function drawWeek(main, d) {
       var halfDiv = el('div', { class: 'pl-half' });
       inner.appendChild(halfDiv);
       halfDiv.appendChild(el('div', { class: 'pl-total', text: half + ' Clinic Total: ' + h.total }));
+      if (h.holiday) halfDiv.appendChild(el('div', { class: 'pl-holiday', text: '🎉 ' + h.holiday }));
       var teamHead = el('div', { class: 'pl-teams' });
       TEAMS.forEach(function (team) {
         teamHead.appendChild(el('span', { class: 'pl-team-head team-bg-' + team, text: team }));
