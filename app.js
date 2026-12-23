@@ -300,6 +300,13 @@ function renderAuth() {
       onclick: function (ev) {
         ev.stopPropagation();
         var open = menu.classList.toggle('open'); wrap.classList.toggle('open', open);
+        if (open && !window.matchMedia('(max-width: 700px)').matches) {
+          var r = toggle.getBoundingClientRect();
+          menu.style.position = 'fixed';
+          menu.style.top = (r.bottom + 6) + 'px';
+          menu.style.right = Math.max(8, window.innerWidth - r.right) + 'px';
+          menu.style.left = 'auto'; menu.style.bottom = 'auto';
+        }
         toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
       } },
       [(state.profile.display_name || state.profile.username) + ' (' + state.profile.role + ') ▾']);
