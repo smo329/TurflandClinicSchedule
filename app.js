@@ -469,10 +469,10 @@ function errorCard(main, title, e) {
 function weekToolbar(current, onChange, extra) {
   var dateInput = el('input', { type: 'date', value: current, 'aria-label': 'Pick a date in the week' });
   dateInput.addEventListener('change', function () { if (dateInput.value) onChange(mondayOfISO(dateInput.value)); });
-  var bar = el('div', { class: 'toolbar no-print' }, [
-    el('button', { type: 'button', class: 'secondary', onclick: function () { onChange(addDaysISO(current, -7)); } }, ['← Prev week']),
+  var bar = el('div', { class: 'toolbar no-print week-toolbar' }, [
+    el('button', { type: 'button', class: 'secondary', onclick: function () { onChange(addDaysISO(current, -7)); } }, ['‹ Prev week']),
     el('button', { type: 'button', class: 'secondary', onclick: function () { onChange(mondayOfISO(todayISO())); } }, ['This week']),
-    el('button', { type: 'button', class: 'secondary', onclick: function () { onChange(addDaysISO(current, 7)); } }, ['Next week →']),
+    el('button', { type: 'button', class: 'secondary', onclick: function () { onChange(addDaysISO(current, 7)); } }, ['Next week ›']),
     dateInput,
     el('strong', { text: 'Week of ' + fmtDate(current) + ' – ' + fmtDate(addDaysISO(current, 4)) })
   ]);
@@ -504,6 +504,7 @@ function bindWeekSwipe() {
   var startX = null, startY = null;
   document.addEventListener('touchstart', function (e) {
     if (state.view !== 'week' || !window.matchMedia('(max-width: 700px)').matches) return;
+    try { if (localStorage.getItem('turfland-swipe-off') === '1') return; } catch (err) {}
     var t = e.changedTouches[0]; startX = t.clientX; startY = t.clientY;
   }, { passive: true });
   document.addEventListener('touchend', function (e) {
@@ -671,6 +672,7 @@ function drawWeek(main, d) {
         ]));
         var note = halfDayNote(date, half);
         if (note) halfDiv.appendChild(el('p', { class: 'small', text: note }));
+  main.appendChild(el('p', { class: 'swipe-hint muted small no-print', text: '‹ Swipe left/right to change week ›' }));
         if (isHolidayHalf) {
           halfDiv.appendChild(el('div', { class: 'holiday-banner', text: holidayName(date) }));
         }
@@ -3113,6 +3115,16 @@ function renderAccount(main) {
             : '✓ Backup email removed.', true);
         }).catch(function (e) { acctMsg('Could not save backup email: ' + errText(e), false); });
     } }, ['Save backup email'])]));
+  card.appendChild(el('h3', { text: 'Mobile swipe' }));
+  var swipeOff = false;
+  try { swipeOff = localStorage.getItem('turfland-swipe-off') === '1'; } catch (e) {}
+  var swipeToggle = el('input', { type: 'checkbox', 'aria-label': 'Disable swipe to change week' });
+  swipeToggle.checked = swipeOff;
+  swipeToggle.addEventListener('change', function () {
+    try { localStorage.setItem('turfland-swipe-off', swipeToggle.checked ? '1' : '0'); } catch (e) {}
+    acctMsg(swipeToggle.checked ? '✓ Swipe to change week is off on this device.' : '✓ Swipe to change week is on.', true);
+  });
+  card.appendChild(el('label', { class: 'toolbar' }, [swipeToggle, ' Disable swipe left/right to change week (this device)']));
   card.appendChild(el('h3', { text: 'Color scheme' }));
   var themeRow = el('div', { class: 'toolbar theme-row' });
   THEMES.forEach(function (t) {
