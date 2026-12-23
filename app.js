@@ -275,7 +275,7 @@ function renderAuth() {
     var wrap = el('span', { class: 'nav-menu-wrap account-wrap' });
     var menu = el('div', { class: 'nav-menu', role: 'menu' });
     menu.appendChild(el('button', { type: 'button', role: 'menuitem', class: 'nav-menu-item',
-      onclick: function () { state.view = 'account'; showMessage(''); renderNav(); renderView(); } },
+      onclick: function () { wrap.classList.remove('open'); state.view = 'account'; showMessage(''); renderNav(); renderView(); } },
       ['Account settings']));
     menu.appendChild(el('button', { type: 'button', role: 'menuitem', class: 'nav-menu-item',
       onclick: signOut }, ['Sign out']));
@@ -290,9 +290,8 @@ function renderAuth() {
     wrap.appendChild(toggle);
     wrap.appendChild(menu);
     area.appendChild(wrap);
-    document.addEventListener('click', function closeAcct() {
-      wrap.classList.remove('open');
-      document.removeEventListener('click', closeAcct);
+    document.addEventListener('click', function (ev) {
+      if (!wrap.contains(ev.target)) wrap.classList.remove('open');
     });
   } else if (state.user && !state.profile) {
     area.appendChild(el('span', { text: 'Signed in — no active editor profile.' }));
