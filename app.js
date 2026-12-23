@@ -3121,6 +3121,69 @@ function renderInpatient(main) {
   }).catch(function (e) { errorCard(wrap, 'Could not load inpatient coverage', e); });
 }
 
+function renderAdmin(main) {
+  clear(main);
+  main.appendChild(el('h2', { text: 'Manage Editors' }));
+  var msg = el('p', { class: 'small', 'aria-live': 'polite' });
+  var listCard = el('section', { class: 'card' });
+  var createCard = el('section', { class: 'card' });
+  main.appendChild(msg); main.appendChild(listCard); main.appendChild(createCard);
+  function fail(e) { msg.textContent = 'Error: ' + errText(e); msg.className = 'small error-text'; }
+  function ok(t) { msg.textContent = t; msg.className = 'small ok-text'; }
+  function load() {
+    clear(listCard);
+    listCard.appendChild(el('h3', { text: 'Editor accounts' }));
+    listCard.appendChild(el('p', { class: 'loading', text: 'Loading…' }));
+    callManageEditors({ action: 'list' }).then(function (data) {
+      clear(listCard);
+      listCard.appendChild(el('h3', { text: 'Editor accounts' }));
+      var table = el('table', { 'aria-label': 'Editor accounts' });
+      table.appendChild(el('tr', null, ['Username', 'Display name', 'Role', 'Active', 'Actions'].map(function (h) {
+        return el('th', { text: h, scope: 'col' }); })));
+      (data.editors || []).forEach(function (ed) {
+        var actions = el('td');
+        var roleSel = el('select', { 'aria-label': 'Role for ' + ed.username });
+        ['editor', 'admin'].forEach(function (r) { roleSel.appendChild(el('option', { value: r, text: r })); });
+        roleSel.value = ed.role;
+        roleSel.addEventListener('change', function () {
+          callManageEditors({ action: 'set-role', username: ed.username, role: roleSel.value })
+            .then(function () { ok(ed.username + ' is now ' + roleSel.value + '.'); load(); }).catch(fail);
+        });
+        actions.appendChild(roleSel);
+        actions.appendChild(el('button', { type: 'button', class: 'secondary',
+          text: ed.active ? 'Deactivate' : 'Reactivate', onclick: function () {
+            callManageEditors({ action: ed.active ? 'deactivate' : 'reactivate', username: ed.username })
+              .then(function () { ok(ed.username + (ed.active ? ' deactivated.' : ' reactivated.')); load(); }).catch(fail);
+          } }));
+        actions.appendChild(el('button', { type: 'button', class: 'secondary', text: 'Reset password', onclick: function () {
+          var pw = window.prompt('New password for ' + ed.username + ' (at least 8 characters):');
+          if (!pw) return;
+          callManageEditors({ action: 'reset-password', username: ed.username, password: pw })
+            .then(function () { ok('Password reset for ' + ed.username + '.'); }).catch(fail);
+        } }));
+        table.appendChild(el('tr', null, [
+          el('td', { text: ed.username }), el('td', { text: ed.display_name || '' }),
+          el('td', { text: ed.role }), el('td', { text: ed.active ? 'Yes' : 'No' }), actions
+        ]));
+      });
+      listCard.appendChild(el('div', { class: 'table-wrap' }, [table]));
+    }).catch(fail);
+  }
+  createCard.appendChild(el('h3', { text: 'Add editor account' }));
+  var u = textField('Username', ''), dn = textField('Display name', ''),
+      pw = textField('Password (at least 8 characters)', '', { type: 'password' });
+  var role = selectField('Role', [['editor', 'editor'], ['admin', 'admin']], 'editor');
+  createCard.appendChild(el('div', { class: 'field-row' }, [u.wrap, dn.wrap, pw.wrap, role.wrap]));
+  createCard.appendChild(el('div', { class: 'toolbar' }, [
+    el('button', { type: 'button', text: 'Create account', onclick: function () {
+      callManageEditors({ action: 'create', username: u.input.value.trim(),
+        display_name: dn.input.value.trim(), password: pw.input.value, role: role.input.value })
+        .then(function () { ok('Account created: ' + u.input.value.trim()); load(); }).catch(fail);
+    } })
+  ]));
+  load();
+}
+
 function renderChangeLog(main) {
   clear(main);
   var card = el('section', { class: 'card' });
@@ -3143,14 +3206,14 @@ function renderChangeLog(main) {
     rows.forEach(function (r) {
       var detail = '';
       try {
-        var d = r.new_data || r.old_data || {};
+        var d = r.new_value || r.old_value || r.new_data || r.old_data || {};
         detail = Object.keys(d).slice(0, 6).map(function (k) { return k + ': ' + d[k]; }).join(', ');
       } catch (e) {}
       table.appendChild(el('tr', null, [
         el('td', { text: r.created_at ? new Date(r.created_at).toLocaleString() : '' }),
         el('td', { text: names[r.actor] || names[r.changed_by] || r.actor || r.changed_by || '' }),
         el('td', { text: r.table_name || '' }),
-        el('td', { text: r.action || r.operation || '' }),
+        el('td', { text: r.action || r.operation || (r.old_value && r.new_value ? 'update' : r.new_value ? 'insert' : 'delete') }),
         el('td', { class: 'small', text: detail })
       ]));
     });
