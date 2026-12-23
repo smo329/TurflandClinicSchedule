@@ -434,9 +434,8 @@ function renderNav() {
   wrap.appendChild(toggle);
   wrap.appendChild(menu);
   nav.appendChild(wrap);
-  document.addEventListener('click', function closeMenu() {
-    wrap.classList.remove('open');
-    document.removeEventListener('click', closeMenu);
+  document.addEventListener('click', function (ev) {
+    if (!wrap.contains(ev.target)) wrap.classList.remove('open');
   });
 }
 function loadingInto(main, text) { clear(main); main.appendChild(el('p', { class: 'loading', text: text || 'Loading…' })); }
