@@ -3505,7 +3505,7 @@ if ('serviceWorker' in navigator) {
 
 
 // Arrow keys change week on Week / Edit Week views
-document.addEventListener('keydown', function (e) {
+window.addEventListener('keydown', function (e) {
   var tag0 = (e.target && e.target.tagName) || '';
   if (state.view === 'week' && !/INPUT|TEXTAREA|SELECT/.test(tag0) && !e.metaKey && !e.ctrlKey && !e.altKey) {
     if (e.key.toLowerCase() === 'o') { var b = document.querySelector('.outages-side:not(.rotations-side)'); if (b) b.click(); return; }
@@ -3524,4 +3524,4 @@ document.addEventListener('keydown', function (e) {
     state.editWeekStart = addDaysISO(state.editWeekStart, delta);
     storeWeek('turfland-edit-week', state.editWeekStart); renderView();
   }
-});
+}, true);
