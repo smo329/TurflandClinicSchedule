@@ -368,3 +368,4 @@ button.outages-side{border:0;cursor:pointer;font:inherit}
 .week-toolbar button{display:inline-flex;align-items:center;line-height:1}
 .swipe-hint{display:none;text-align:center}
 @media (max-width:700px){.swipe-hint{display:block}}
+@media (max-width:700px){.print-btn{display:none!important}}

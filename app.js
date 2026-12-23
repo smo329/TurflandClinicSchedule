@@ -574,6 +574,7 @@ function drawWeek(main, d) {
     el('button', { type: 'button', class: 'secondary print-btn', onclick: function () { printWeek('landscape'); } }, ['Print Landscape']),
     el('button', { type: 'button', class: 'secondary print-btn', onclick: function () { printWeek('portrait'); } }, ['Print Portrait'])
   ]));
+  main.appendChild(el('p', { class: 'swipe-hint muted small no-print', text: '‹ Swipe left/right to change week ›' }));
 
   // half-day notes lookup (jsonb: object keyed variously, or array)
   function halfDayNote(date, half) {
@@ -672,7 +673,6 @@ function drawWeek(main, d) {
         ]));
         var note = halfDayNote(date, half);
         if (note) halfDiv.appendChild(el('p', { class: 'small', text: note }));
-  main.appendChild(el('p', { class: 'swipe-hint muted small no-print', text: '‹ Swipe left/right to change week ›' }));
         if (isHolidayHalf) {
           halfDiv.appendChild(el('div', { class: 'holiday-banner', text: holidayName(date) }));
         }
