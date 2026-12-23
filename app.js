@@ -2913,6 +2913,7 @@ function renderInpatient(main) {
   fySel.addEventListener('change', function () { state.inpatientFY = +fySel.value; renderInpatient(main); });
   main.insertBefore(el('div', { class: 'toolbar' }, [el('label', { text: 'Fiscal year ' }), fySel,
     el('button', { type: 'button', class: 'secondary', text: 'Add FY' + String(maxFY + 1).slice(2), onclick: function () {
+      if (maxFY >= curFY + 5) { showMessage('That is five years ahead — plenty for now. Add more as those years approach.', 'warning'); return; }
       try { localStorage.setItem('turfland-inpatient-maxfy', String(maxFY + 1)); } catch (e) {}
       state.inpatientFY = maxFY + 1; renderInpatient(main);
     } })]), wrap);
