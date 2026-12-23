@@ -1785,7 +1785,7 @@ function drawEditWeek(main, d) {
       var group = person.type + (person.team ? ' · ' + person.team : (person.team_raw ? ' · ' + person.team_raw : ''));
       if (group !== lastGroup) {
         lastGroup = group;
-        var gr = el('tr', { class: 'group-row' });
+        var gr = el('tr', { class: 'group-row', 'data-type': person.type });
         var td = el('td', { class: person.team ? 'team-bg-' + person.team : '', text: group }); td.colSpan = 11;
         gr.appendChild(td); table.appendChild(gr);
       }
@@ -2400,6 +2400,9 @@ function renderTemplate(main) {
       el('option', { value: 'overwrite', text: 'Overwrite existing (keeps Out/Holiday)' }),
       el('option', { value: 'overwrite-all', text: 'Overwrite everything' })
     ]);
+    var typeSel = el('select', { 'aria-label': 'Provider type' });
+    typeSel.appendChild(el('option', { value: '', text: 'All types' }));
+    TYPES.forEach(function (t) { typeSel.appendChild(el('option', { value: t, text: t })); });
     var stampMsg = el('p', { class: 'small', 'aria-live': 'polite' });
     var stampBtn = el('button', { type: 'button', text: 'Stamp template', onclick: function () {
       var start = mondayOfISO(fromWeek.value), end = mondayOfISO(toWeek.value);
@@ -2421,6 +2424,7 @@ function renderTemplate(main) {
               var parts = key.split('|');
               var person = state.peopleById[parts[0]];
               if (!person || person.active === false) return;
+              if (typeSel.value && person.type !== typeSel.value) return;
               var date = addDaysISO(wk, Number(parts[1]) - 1);
               var weekOfMonth = Math.ceil(Number(date.slice(8, 10)) / 7);
               var group = parts[3] || 'all';
@@ -2473,7 +2477,8 @@ function renderTemplate(main) {
     stampCard.appendChild(el('div', { class: 'field-row' }, [
       el('div', { class: 'field' }, [el('label', { text: 'From week of' }), fromWeek]),
       el('div', { class: 'field' }, [el('label', { text: 'Through week of' }), toWeek]),
-      el('div', { class: 'field' }, [el('label', { text: 'Mode' }), mode])
+      el('div', { class: 'field' }, [el('label', { text: 'Mode' }), mode]),
+      el('div', { class: 'field' }, [el('label', { text: 'Provider type' }), typeSel])
     ]));
     stampCard.appendChild(el('div', { class: 'toolbar' }, [stampBtn]));
     stampCard.appendChild(stampMsg);
@@ -2742,11 +2747,11 @@ function renderTemplate(main) {
       var group = person.type + (person.team ? ' · ' + person.team : '');
       if (group !== lastGroup) {
         lastGroup = group;
-        var gr = el('tr', { class: 'group-row' });
+        var gr = el('tr', { class: 'group-row', 'data-type': person.type });
         var gtd = el('td', { class: person.team ? 'team-bg-' + person.team : '', text: group }); gtd.colSpan = 11;
         gr.appendChild(gtd); table.appendChild(gr);
       }
-      var tr = el('tr', null, [el('td', { text: person.display_name })]);
+      var tr = el('tr', { 'data-type': person.type }, [el('td', { text: person.display_name })]);
       for (var wd = 1; wd <= 5; wd++) (function (wd) {
         ['AM', 'PM'].forEach(function (half) {
           var td = el('td');
@@ -2794,6 +2799,15 @@ function renderTemplate(main) {
       table.appendChild(tr);
     });
     stackGrid(table);
+    function applyTypeFilter() {
+      var t = typeSel.value;
+      rotCard.style.display = t === 'Resident' ? '' : 'none';
+      table.querySelectorAll('tr[data-type]').forEach(function (r) {
+        r.style.display = (!t || r.getAttribute('data-type') === t) ? '' : 'none';
+      });
+    }
+    typeSel.addEventListener('change', applyTypeFilter);
+    applyTypeFilter();
     main.appendChild(gridFilter(table));
     main.appendChild(el('div', { class: 'edit-grid-wrap' }, [table]));
   }).catch(function (e) { errorCard(main, 'Could not load the master template', e); });
