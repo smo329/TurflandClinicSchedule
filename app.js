@@ -2499,6 +2499,10 @@ function renderTemplate(main) {
               var group = parts[3] || 'all';
               if (group === 'odd' && weekOfMonth % 2 === 0) return;
               if (group === 'even' && weekOfMonth % 2 === 1) return;
+              if (group === 'alt-a' || group === 'alt-b') {
+                var wkNum = Math.floor(parseISO(wk).getTime() / (7 * 86400000));
+                if ((wkNum % 2 === 0) !== (group === 'alt-a')) return;
+              }
               if (person.start_date && date < person.start_date) return;
               if (person.end_date && date > person.end_date) return;
               var cur = existing[parts[0] + '|' + date + '|' + parts[2]];
@@ -2827,8 +2831,41 @@ function renderTemplate(main) {
           var td = el('td');
           var hasVariant = patterns[person.id + '|' + wd + '|' + half + '|odd'] ||
             patterns[person.id + '|' + wd + '|' + half + '|even'];
-          var groups = hasVariant ? [['odd', '1st/3rd/5th'], ['even', '2nd/4th']]
+          var hasAlt = patterns[person.id + '|' + wd + '|' + half + '|alt-a'] ||
+            patterns[person.id + '|' + wd + '|' + half + '|alt-b'];
+          var groups = hasAlt ? [['alt-a', 'Alt week A'], ['alt-b', 'Alt week B']]
+            : hasVariant ? [['odd', '1st/3rd/5th'], ['even', '2nd/4th']]
             : [['all', '']];
+          var patSel = el('select', { class: 'pattern-sel', 'aria-label': 'Week pattern' });
+          [['all', 'Every week'], ['month', '1st/3rd/5th vs 2nd/4th'], ['alt', 'Alternating weeks']]
+            .forEach(function (o) { patSel.appendChild(el('option', { value: o[0], text: o[1] })); });
+          patSel.value = hasAlt ? 'alt' : hasVariant ? 'month' : 'all';
+          patSel.addEventListener('change', function () {
+            var keep = patterns[person.id + '|' + wd + '|' + half + '|all'] ||
+              patterns[person.id + '|' + wd + '|' + half + '|odd'] ||
+              patterns[person.id + '|' + wd + '|' + half + '|alt-a'];
+            var dels = ['all', 'odd', 'even', 'alt-a', 'alt-b'].map(function (g) {
+              delete patterns[person.id + '|' + wd + '|' + half + '|' + g];
+              return sb.from('default_patterns').delete()
+                .eq('person_id', person.id).eq('weekday', wd).eq('half', half).eq('week_group', g);
+            });
+            var news = patSel.value === 'alt' ? ['alt-a', 'alt-b']
+              : patSel.value === 'month' ? ['odd', 'even'] : ['all'];
+            Promise.all(dels).then(function () {
+              if (!keep) return null;
+              return Promise.all(news.map(function (g) {
+                patterns[person.id + '|' + wd + '|' + half + '|' + g] = keep;
+                return sb.from('default_patterns').upsert({
+                  person_id: person.id, weekday: wd, half: half, status_id: keep, week_group: g
+                }, { onConflict: 'person_id,weekday,half,week_group' });
+              }));
+            }).then(function () {
+              statusLine.textContent = 'Pattern changed for ' + person.display_name + ' ' +
+                DAY_NAMES[wd - 1] + ' ' + half + ' — refresh to edit both weeks.';
+              renderTemplate(main);
+            }).catch(function (e) { statusLine.textContent = 'Pattern change failed: ' + errText(e); });
+          });
+          td.appendChild(patSel);
           groups.forEach(function (g) {
             var group = g[0];
             var key = person.id + '|' + wd + '|' + half + '|' + group;
