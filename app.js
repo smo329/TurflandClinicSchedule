@@ -3290,7 +3290,8 @@ function renderAccount(main) {
             : '✓ Backup email removed.', true);
         }).catch(function (e) { acctMsg('Could not save backup email: ' + errText(e), false); });
     } }, ['Save backup email'])]));
-  card.appendChild(el('h3', { text: 'Mobile swipe' }));
+  var swipeHead = el('h3', { class: 'mobile-only', text: 'Mobile swipe' });
+  card.appendChild(swipeHead);
   var swipeOff = false;
   try { swipeOff = localStorage.getItem('turfland-swipe-off') === '1'; } catch (e) {}
   var swipeToggle = el('input', { type: 'checkbox', 'aria-label': 'Disable swipe to change week' });
@@ -3299,7 +3300,7 @@ function renderAccount(main) {
     try { localStorage.setItem('turfland-swipe-off', swipeToggle.checked ? '1' : '0'); } catch (e) {}
     acctMsg(swipeToggle.checked ? '✓ Swipe to change week is off on this device.' : '✓ Swipe to change week is on.', true);
   });
-  card.appendChild(el('label', { class: 'toolbar' }, [swipeToggle, ' Disable swipe left/right to change week (this device)']));
+  card.appendChild(el('label', { class: 'toolbar mobile-only' }, [swipeToggle, ' Disable swipe left/right to change week (this device)']));
   card.appendChild(el('h3', { text: 'Color scheme' }));
   var themeRow = el('div', { class: 'toolbar theme-row' });
   THEMES.forEach(function (t) {

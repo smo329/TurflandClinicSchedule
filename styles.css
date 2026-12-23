@@ -384,3 +384,5 @@ button.outages-side{border:0;cursor:pointer;font:inherit}
   .print-portrait-table .pt-cell .pt-names{padding-left:17px;padding-right:4px;overflow-wrap:break-word;word-break:break-word}
   .print-portrait-table td{overflow:hidden}
 }
+.mobile-only{display:none!important}
+@media (max-width:700px){.mobile-only{display:flex!important}h3.mobile-only{display:block!important}}
