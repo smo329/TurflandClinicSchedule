@@ -2215,7 +2215,11 @@ function renderResidentBlocks(main) {
       // Inactive (graduated) residents still show in years they have rotations
       return blocks.some(function (b) { return cellMap[p.id + '|' + b.id]; });
     });
-    function effectivePGY(p) { return pgyForFY(p, state.blocksFY); }
+    function effectivePGY(p) {
+      var n = pgyForFY(p, state.blocksFY);
+      if (n === 4 && !p.stays_pgy4) return 0; // graduated, not PGY4
+      return n;
+    }
     [1, 2, 3, 4].forEach(function (pgy) {
       var group = residents.filter(function (p) { return effectivePGY(p) === pgy; })
         .sort(function (a, b) { return sortPeople(a, b); });
