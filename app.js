@@ -137,7 +137,7 @@ function isAbsenceStatus(status) {
   // and must not create or extend an absence row (Skyler, Dec 22, 2026).
   return hasComponent(status, ['Out']);
 }
-var ABSENCE_NOTES = ['Holiday', 'Out- CME', 'Out- Vacation Leave', 'Out- Funeral Leave', 'Out- Bonus Day'];
+var ABSENCE_NOTES = ['Holiday', 'Out- CME', 'Out- Vacation Leave', 'Out- Funeral Leave', 'Out- Bonus Day', 'Out- TDL', 'Out- Called in'];
 function absenceNoteSelect(current, label) {
   var sel = el('select', { 'aria-label': label });
   sel.appendChild(el('option', { value: '', text: '— Select note —' }));
@@ -964,6 +964,7 @@ function absencesPanel(d) {
     if (isEditor() && r.person_id) {
       var noteInput = absenceNoteSelect(r.note_override, 'Absence note for ' + r.name);
       var noteFree = el('input', { type: 'text', placeholder: 'Or custom note…',
+        value: (r.note_override && ABSENCE_NOTES.indexOf(r.note_override) === -1) ? r.note_override : '',
         'aria-label': 'Custom absence note for ' + r.name });
       var covSel = coverageSelect(r.coverage, 'Coverage for ' + r.name);
       var saveBtn = el('button', { type: 'button', text: 'Save', onclick: function () {
