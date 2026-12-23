@@ -498,7 +498,28 @@ function nameList(items) { // items: [{name, tag}]
   });
   return ul;
 }
+var weekSwipeBound = false;
+function bindWeekSwipe() {
+  if (weekSwipeBound) return; weekSwipeBound = true;
+  var startX = null, startY = null;
+  document.addEventListener('touchstart', function (e) {
+    if (state.view !== 'week' || !window.matchMedia('(max-width: 700px)').matches) return;
+    var t = e.changedTouches[0]; startX = t.clientX; startY = t.clientY;
+  }, { passive: true });
+  document.addEventListener('touchend', function (e) {
+    if (startX === null || state.view !== 'week') return;
+    var t = e.changedTouches[0];
+    var dx = t.clientX - startX, dy = t.clientY - startY;
+    startX = null;
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    if (document.querySelector('.side-drawer.open')) return;
+    state.weekStart = addDaysISO(state.weekStart, dx < 0 ? 7 : -7);
+    storeWeek('turfland-week', state.weekStart);
+    renderView();
+  }, { passive: true });
+}
 function renderWeek(main) {
+  bindWeekSwipe();
   var weekStart = state.weekStart;
   var weekEnd = addDaysISO(weekStart, 4);
   loadingInto(main, 'Loading week…');
