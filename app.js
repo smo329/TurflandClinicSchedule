@@ -2901,7 +2901,16 @@ function renderInpatient(main) {
   var wrap = el('div');
   main.appendChild(wrap);
   var today = todayISO();
-  var fyStartYear = Number(today.slice(5, 7)) >= 7 ? Number(today.slice(0, 4)) : Number(today.slice(0, 4)) - 1;
+  var curFY = currentFiscalYear();
+  if (!state.inpatientFY) state.inpatientFY = curFY;
+  var fySel = el('select', { 'aria-label': 'Fiscal year' });
+  for (var fy = curFY - 1; fy <= curFY + 2; fy++) {
+    fySel.appendChild(el('option', { value: String(fy), text: 'FY' + String(fy).slice(2) + (fy === curFY ? ' (current)' : '') }));
+  }
+  fySel.value = String(state.inpatientFY);
+  fySel.addEventListener('change', function () { state.inpatientFY = +fySel.value; renderInpatient(main); });
+  main.insertBefore(el('div', { class: 'toolbar' }, [el('label', { text: 'Fiscal year ' }), fySel]), wrap);
+  var fyStartYear = state.inpatientFY - 1;
   var fyStart = fyStartYear + '-07-01', fyEnd = (fyStartYear + 1) + '-06-30';
   sb.from('inpatient_coverage').select('*').gte('date', fyStart).lte('date', fyEnd)
     .order('date').limit(500).then(function (r) {
