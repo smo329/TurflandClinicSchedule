@@ -346,3 +346,5 @@ button.outages-side{border:0;cursor:pointer;font:inherit}
 .day-card.day-today{outline:3px solid var(--accent,#005daa);outline-offset:-1px}
 .day-card.day-today>h3{background:var(--accent,#005daa);color:#fff;border-radius:8px;padding:6px 10px}
 @media print{.day-card.day-today{outline:none}.day-card.day-today>h3{background:none;color:inherit}}
+.day-card.day-today{outline-color:#e8a100}
+.day-card.day-today>h3{background:#ffc72c;color:#3a2c00}
