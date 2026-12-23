@@ -291,7 +291,7 @@ function renderAuth() {
     var wrap = el('span', { class: 'nav-menu-wrap account-wrap' });
     var menu = el('div', { class: 'nav-menu', role: 'menu' });
     menu.appendChild(el('button', { type: 'button', role: 'menuitem', class: 'nav-menu-item',
-      onclick: function () { wrap.classList.remove('open'); state.view = 'account'; showMessage(''); renderNav(); renderView(); } },
+      onclick: function () { wrap.classList.remove('open'); menu.classList.remove('open'); state.view = 'account'; showMessage(''); renderNav(); renderView(); } },
       ['Account settings']));
     menu.appendChild(el('button', { type: 'button', role: 'menuitem', class: 'nav-menu-item',
       onclick: signOut }, ['Sign out']));
@@ -299,15 +299,16 @@ function renderAuth() {
       'aria-haspopup': 'true', 'aria-expanded': 'false',
       onclick: function (ev) {
         ev.stopPropagation();
-        var open = wrap.classList.toggle('open');
+        var open = menu.classList.toggle('open'); wrap.classList.toggle('open', open);
         toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
       } },
       [(state.profile.display_name || state.profile.username) + ' (' + state.profile.role + ') ▾']);
     wrap.appendChild(toggle);
-    wrap.appendChild(menu);
     area.appendChild(wrap);
+    menu.classList.add('account-menu');
+    document.body.appendChild(menu);
     document.addEventListener('click', function (ev) {
-      if (!wrap.contains(ev.target)) wrap.classList.remove('open');
+      if (!wrap.contains(ev.target) && !menu.contains(ev.target)) { wrap.classList.remove('open'); menu.classList.remove('open'); }
     });
   } else if (state.user && !state.profile) {
     area.appendChild(el('span', { text: 'Signed in — no active editor profile.' }));

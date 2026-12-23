@@ -356,3 +356,7 @@ button.outages-side{border:0;cursor:pointer;font:inherit}
   .account-wrap .nav-menu{position:fixed;left:12px;right:12px;bottom:64px;top:auto;z-index:210}
   .day-card.day-today>h3{background:#ffc72c!important;color:#3a2c00!important}
 }
+.account-menu.open{display:block}
+@media (max-width:700px){
+  .account-menu{position:fixed;left:12px;right:12px;bottom:64px;top:auto;z-index:300}
+}
