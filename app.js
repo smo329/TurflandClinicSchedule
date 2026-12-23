@@ -1970,11 +1970,14 @@ function drawEditWeek(main, d) {
     var cov = covByPerson[pid] || {};
     var derivedText = derived[pid] ? collapseAbsenceDates(derived[pid].entries, d.weekStart) : '';
     var noteInput = absenceNoteSelect(cov.note_override || '', 'Absence note for ' + personName(pid));
+    var noteFree = el('input', { type: 'text', placeholder: 'Or custom note…',
+      value: (cov.note_override && ABSENCE_NOTES.indexOf(cov.note_override) === -1) ? cov.note_override : '',
+      'aria-label': 'Custom absence note for ' + personName(pid) });
     var coverageInput = coverageSelect(cov.coverage_text || '', 'Coverage for ' + personName(pid));
     covCard.appendChild(el('div', { class: 'field-row' }, [
       el('div', { class: 'field' }, [el('label', { text: personName(pid) }),
         el('p', { class: 'muted', text: derivedText || cov.dates_text || '—' })]),
-      el('div', { class: 'field' }, [el('label', { text: 'Note' }), noteInput]),
+      el('div', { class: 'field' }, [el('label', { text: 'Note' }), noteInput, noteFree]),
       el('div', { class: 'field' }, [el('label', { text: 'Coverage' }), coverageInput]),
       el('div', { class: 'field' }, [el('label', { text: ' ' }),
         el('button', { type: 'button', onclick: function () {
