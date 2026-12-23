@@ -79,14 +79,19 @@ var state = {
   statuses: [], statusById: {},
   settings: {},
   user: null, profile: null,
-  weekStart: storedWeek('turfland-week') || mondayOfISO(todayISO()),
-  editWeekStart: storedWeek('turfland-edit-week') || storedWeek('turfland-week') || mondayOfISO(todayISO()),
+  weekStart: freshStoredWeek('turfland-week'),
+  editWeekStart: storedWeek('turfland-edit-week') || freshStoredWeek('turfland-week'),
   dismissedSuggestions: {},
   cacheLoaded: false
 };
 function storedWeek(key) {
   try { var v = window.localStorage.getItem(key); return /^\d{4}-\d{2}-\d{2}$/.test(v || '') ? mondayOfISO(v) : null; }
   catch (e) { return null; }
+}
+function freshStoredWeek(key) {
+  var current = mondayOfISO(todayISO());
+  var stored = storedWeek(key);
+  return stored && stored >= current ? stored : current;
 }
 function storeWeek(key, val) { try { window.localStorage.setItem(key, val); } catch (e) {} }
 var TEAMS = ['Pink', 'Green', 'Red', 'Blue', 'Purple'];
@@ -2954,6 +2959,43 @@ function renderInpatient(main) {
     }
     wrap.appendChild(el('div', { class: 'edit-grid-wrap' }, [table]));
   }).catch(function (e) { errorCard(wrap, 'Could not load inpatient coverage', e); });
+}
+
+function renderChangeLog(main) {
+  clear(main);
+  var card = el('section', { class: 'card' });
+  card.appendChild(el('h2', { text: 'Change Log' }));
+  var body = el('div'); body.appendChild(el('p', { class: 'loading', text: 'Loading…' }));
+  card.appendChild(body); main.appendChild(card);
+  Promise.all([
+    sb.from('change_log').select('*').order('created_at', { ascending: false }).limit(200),
+    sb.from('profiles').select('id,display_name,username')
+  ]).then(function (res) {
+    if (res[0].error) throw res[0].error;
+    var names = {};
+    (res[1].data || []).forEach(function (pr) { names[pr.id] = pr.display_name || pr.username; });
+    clear(body);
+    var rows = res[0].data || [];
+    if (!rows.length) { body.appendChild(el('p', { class: 'muted', text: 'No changes recorded yet.' })); return; }
+    var table = el('table', { 'aria-label': 'Change log' });
+    table.appendChild(el('tr', null, ['When', 'Who', 'Table', 'Action', 'Details'].map(function (h) {
+      return el('th', { text: h, scope: 'col' }); })));
+    rows.forEach(function (r) {
+      var detail = '';
+      try {
+        var d = r.new_data || r.old_data || {};
+        detail = Object.keys(d).slice(0, 6).map(function (k) { return k + ': ' + d[k]; }).join(', ');
+      } catch (e) {}
+      table.appendChild(el('tr', null, [
+        el('td', { text: r.created_at ? new Date(r.created_at).toLocaleString() : '' }),
+        el('td', { text: names[r.actor] || names[r.changed_by] || r.actor || r.changed_by || '' }),
+        el('td', { text: r.table_name || '' }),
+        el('td', { text: r.action || r.operation || '' }),
+        el('td', { class: 'small', text: detail })
+      ]));
+    });
+    body.appendChild(el('div', { class: 'table-wrap' }, [table]));
+  }).catch(function (e) { clear(body); body.appendChild(el('p', { class: 'error-text', text: errText(e) })); });
 }
 
 // ---------- view router + init ----------
