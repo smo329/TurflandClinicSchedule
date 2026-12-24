@@ -1450,6 +1450,12 @@ function renderCoverage(main) {
   card.appendChild(el('summary', { text: '🔎 Coverage Search — who covered / was covered for' }));
   card.appendChild(el('p', { class: 'muted', text: 'Search who covered (coverage text) or who was covered for. Coverage text is shown verbatim.' }));
   var input = el('input', { type: 'search', placeholder: 'e.g. Heiman', 'aria-label': 'Search coverage' });
+  var covFilter = el('select', { 'aria-label': 'Filter coverage results' }, [
+    el('option', { value: 'all', text: 'Show all' }),
+    el('option', { value: 'covered', text: 'Only when covered for' }),
+    el('option', { value: 'coverer', text: 'Only when they covered' })
+  ]);
+  covFilter.addEventListener('change', function () { if (input.value.trim()) run(); });
   var out = el('div', { 'aria-live': 'polite' });
   function run() {
     var q = input.value.trim();
@@ -1529,6 +1535,11 @@ function renderCoverage(main) {
           return el('th', { text: h, scope: 'col' });
         })));
         entries.forEach(function (e) {
+          var _cov = matchedPeople.some(function (mp) { return mp.id === e.person_id; }) ||
+            e.coveredFor.toLowerCase().indexOf(q.toLowerCase()) !== -1;
+          var _coverer = (e.coverage || '').toLowerCase().indexOf(q.toLowerCase()) !== -1;
+          if (covFilter.value === 'covered' && !_cov) return;
+          if (covFilter.value === 'coverer' && !_coverer) return;
           var isCovered = matchedPeople.some(function (mp) { return mp.id === e.person_id; }) ||
             e.coveredFor.toLowerCase().indexOf(q.toLowerCase()) !== -1;
           var isCoverer = (e.coverage || '').toLowerCase().indexOf(q.toLowerCase()) !== -1;
@@ -1546,7 +1557,7 @@ function renderCoverage(main) {
   }
   input.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') run(); });
   card.appendChild(el('div', { class: 'toolbar' }, [
-    el('label', null, ['Search ', input]),
+    el('label', null, ['Search ', input]), covFilter,
     el('button', { type: 'button', onclick: run }, ['Search'])
   ]));
   card.appendChild(out);
