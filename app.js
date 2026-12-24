@@ -701,7 +701,7 @@ function drawWeek(main, d) {
           if (countsInClinicTotal(person, status)) total++;
           if (isClinicStatus(status) && person.team && teamLists[person.team] &&
               ['Resident', 'Faculty', 'APP'].indexOf(person.type) !== -1) {
-            teamLists[person.team].push({ name: personName(person.id), tag: person.type, sort: person });
+            teamLists[person.team].push({ name: personName(person.id), tag: person.type === 'Resident' ? '' : person.type, sort: person });
           }
           if (hasComponent(status, ['Preceptor'])) preceptors.push({ name: personName(person.id), sort: person });
           if (person.type === 'Social Work' && (isClinicStatus(status) || hasComponent(status, ['Social Work']) || status.category === 'clinic')) {
