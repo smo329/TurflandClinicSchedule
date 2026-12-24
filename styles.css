@@ -603,3 +603,5 @@ html[data-theme="dark"] .absence-entry.missing-note{background:#3d2426}
   body.print-highlight .hl-faculty{background:#fff176!important;padding:0 2px}
   body.print-highlight .hl-app{background:#f8bbd0!important;padding:0 2px}
 }
+.auth-area input{user-select:text!important;-webkit-user-select:text!important}
+.auth-area input::selection{background:#005daa!important;color:#fff!important;-webkit-text-fill-color:#fff!important}

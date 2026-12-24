@@ -350,6 +350,7 @@ function renderAuth() {
       'aria-label': 'Close sign in', onclick: function () { area.classList.remove('auth-open'); } });
     form.appendChild(closeAuth);
     document.addEventListener('click', function (ev) {
+      if (!window.matchMedia('(max-width: 700px)').matches) return;
       if (area.classList.contains('auth-open') && !area.contains(ev.target)) {
         area.classList.remove('auth-open');
       }
