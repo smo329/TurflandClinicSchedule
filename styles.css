@@ -663,3 +663,9 @@ html[data-theme="dark"] .absence-entry.missing-note{background:#3d2426}
 .card h4{margin:14px 0 6px}
 .auth-close{flex:0 0 auto;min-width:38px}
 .auth-area .auth-form{overflow:visible}
+@media (max-width:700px){
+  .auth-area .auth-form{display:grid!important;grid-template-columns:1fr 1fr auto auto;align-items:end;gap:6px}
+  .auth-area .auth-field{min-width:0}
+  .auth-area .auth-field input{width:100%;box-sizing:border-box;min-width:0}
+  .auth-links,.auth-panel{grid-column:1/-1}
+}
