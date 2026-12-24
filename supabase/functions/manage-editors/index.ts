@@ -50,6 +50,12 @@ interface RequestBody {
   new_username?: string;
   backup_email?: string;
   identifier?: string;
+  name?: string;
+  email?: string;
+  note?: string;
+  answer?: string;
+  question?: string;
+  request_id?: string;
 }
 
 Deno.serve(async (req: Request) => {
@@ -86,6 +92,30 @@ Deno.serve(async (req: Request) => {
     return json({ ok: true, email: identifier });
   }
 
+  const pub = earlyBody;
+  if (pub && ["request-account","get-question","reset-with-answer"].includes(pub.action ?? "")) {
+    const adminP = createClient(supabaseUrl, serviceRoleKey, { auth:{autoRefreshToken:false,persistSession:false} });
+    async function hashAns(a:string){ const buf=await crypto.subtle.digest("SHA-256", new TextEncoder().encode(a.trim().toLowerCase())); return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join(""); }
+    if (pub.action==="request-account") {
+      if (!(pub.name??"").trim()) return fail("Name required.",400);
+      const {error}=await adminP.from("account_requests").insert({name:pub.name!.trim(),email:(pub.email??"").trim(),note:(pub.note??"").trim()});
+      if(error) return fail(error.message,500);
+      return json({ok:true});
+    }
+    const uname=(pub.username??"").trim().toLowerCase();
+    const {data:prof}=await adminP.from("profiles").select("id,security_question,security_answer_hash,active").eq("username",uname).maybeSingle();
+    if(pub.action==="get-question"){
+      if(!prof?.security_question) return json({ok:true,question:null});
+      return json({ok:true,question:prof.security_question});
+    }
+    if(!prof||!prof.active) return fail("Account not found.",404);
+    if(!prof.security_answer_hash) return fail("No security question set. Contact Skyler.",400);
+    if(await hashAns(pub.answer??"")!==prof.security_answer_hash) return fail("Answer does not match.",403);
+    if((pub.password??"").length<8) return fail("Password must be at least 8 characters.",400);
+    const {error:ue}=await adminP.auth.admin.updateUserById(prof.id,{password:pub.password});
+    if(ue) return fail(ue.message,500);
+    return json({ok:true});
+  }
   // ---- authenticate caller: Bearer JWT -> user, then admin profile check
   const authHeader = req.headers.get("Authorization") ?? "";
   const token = authHeader.replace(/^Bearer\s+/i, "").trim();
@@ -131,7 +161,7 @@ Deno.serve(async (req: Request) => {
   const displayName = (body.display_name ?? "").trim();
   const role = (body.role ?? "").trim().toLowerCase();
 
-  const selfActions = ["change-username", "set-backup-email"];
+  const selfActions = ["change-username", "set-backup-email", "set-security", "list-requests", "dismiss-request"];
   if (!callerIsAdmin && !selfActions.includes(action)) {
     return fail("Only an active admin can manage editor accounts.", 403);
   }
@@ -161,6 +191,24 @@ Deno.serve(async (req: Request) => {
 
   try {
     switch (action) {
+      case "set-security": {
+        async function hashAns2(a:string){ const buf=await crypto.subtle.digest("SHA-256", new TextEncoder().encode(a.trim().toLowerCase())); return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join(""); }
+        const {error}=await admin.from("profiles").update({security_question:(body.question??"").trim(),security_answer_hash:await hashAns2(body.answer??"")}).eq("id",callerId);
+        if(error) return fail(error.message,500);
+        return json({ok:true});
+      }
+      case "list-requests": {
+        if(!callerIsAdmin) return fail("Admin only.",403);
+        const {data,error}=await admin.from("account_requests").select("*").eq("status","pending").order("created_at");
+        if(error) return fail(error.message,500);
+        return json({ok:true,requests:data??[]});
+      }
+      case "dismiss-request": {
+        if(!callerIsAdmin) return fail("Admin only.",403);
+        const {error}=await admin.from("account_requests").update({status:"done"}).eq("id",body.request_id??"");
+        if(error) return fail(error.message,500);
+        return json({ok:true});
+      }
       case "list": {
         const { data, error } = await admin
           .from("profiles")

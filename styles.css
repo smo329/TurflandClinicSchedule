@@ -637,3 +637,5 @@ html[data-theme="dark"] .absence-entry.missing-note{background:#3d2426}
   body.print-portrait .print-portrait-table .pt-cell{min-height:34px}
   body.print-portrait .print-portrait-table .pt-cell .pt-names{min-height:30px;padding-top:3px;padding-bottom:3px}
 }
+.auth-links{display:flex;gap:10px;align-items:center;flex-wrap:wrap;grid-column:1/-1}
+.link-btn{background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;padding:2px}

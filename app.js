@@ -345,9 +345,42 @@ function renderAuth() {
     var toggle = el('button', { class: 'secondary auth-toggle', type: 'button', onclick: function () {
       area.classList.toggle('auth-open');
       if (area.classList.contains('auth-open')) userInput.focus();
-    } }, ['Editor sign in']);
+    } }, ['Sign in']);
     var closeAuth = el('button', { class: 'secondary auth-close', type: 'button', text: '✕',
       'aria-label': 'Close sign in', onclick: function () { area.classList.remove('auth-open'); } });
+    var authLinks = el('div', { class: 'auth-links' }, [
+      el('button', { type: 'button', class: 'link-btn', text: 'Request account', onclick: function () {
+        var name = window.prompt('Your name:'); if (!name) return;
+        var email = window.prompt('UK email (optional):') || '';
+        var note = window.prompt('Why do you need an account? (optional)') || '';
+        fetch(cfg.SUPABASE_URL + '/functions/v1/manage-editors', { method: 'POST',
+          headers: { 'Content-Type': 'application/json', apikey: cfg.SUPABASE_ANON_KEY,
+            Authorization: 'Bearer ' + cfg.SUPABASE_ANON_KEY },
+          body: JSON.stringify({ action: 'request-account', name: name, email: email, note: note }) })
+          .then(function (r) { return r.json(); })
+          .then(function (d) { showMessage(d.ok ? 'Request sent — Skyler will set up your account.' : (d.error || 'Request failed.'), d.ok ? 'ok' : 'error'); });
+      } }),
+      el('button', { type: 'button', class: 'link-btn', text: 'Forgot password?', onclick: function () {
+        var uname = window.prompt('Username:'); if (!uname) return;
+        fetch(cfg.SUPABASE_URL + '/functions/v1/manage-editors', { method: 'POST',
+          headers: { 'Content-Type': 'application/json', apikey: cfg.SUPABASE_ANON_KEY,
+            Authorization: 'Bearer ' + cfg.SUPABASE_ANON_KEY },
+          body: JSON.stringify({ action: 'get-question', username: uname }) })
+          .then(function (r) { return r.json(); }).then(function (d) {
+            if (!d.question) { showMessage('No security question set for that account — contact Skyler to reset.', 'error'); return; }
+            var ans = window.prompt(d.question); if (!ans) return;
+            var pw = window.prompt('New password (8+ characters):'); if (!pw) return;
+            fetch(cfg.SUPABASE_URL + '/functions/v1/manage-editors', { method: 'POST',
+              headers: { 'Content-Type': 'application/json', apikey: cfg.SUPABASE_ANON_KEY,
+                Authorization: 'Bearer ' + cfg.SUPABASE_ANON_KEY },
+              body: JSON.stringify({ action: 'reset-with-answer', username: uname, answer: ans, password: pw }) })
+              .then(function (r) { return r.json(); })
+              .then(function (d2) { showMessage(d2.ok ? 'Password reset — sign in with your new password.' : (d2.error || 'Reset failed.'), d2.ok ? 'ok' : 'error'); });
+          });
+      } }),
+      el('span', { class: 'muted small', text: 'No sign-in needed to view.' })
+    ]);
+    form.appendChild(authLinks);
     form.appendChild(closeAuth);
     document.addEventListener('click', function (ev) {
       if (!window.matchMedia('(max-width: 700px)').matches) return;
@@ -3565,6 +3598,18 @@ function renderAdmin(main) {
     clear(listCard);
     listCard.appendChild(el('h3', { text: 'Editor accounts' }));
     listCard.appendChild(el('p', { class: 'loading', text: 'Loading…' }));
+    callManageEditors({ action: 'list-requests' }).then(function (rd) {
+      if (rd.requests && rd.requests.length) {
+        var card = el('div', { class: 'card' }, [el('h3', { text: 'Account requests (' + rd.requests.length + ')' })]);
+        rd.requests.forEach(function (rq) {
+          card.appendChild(el('p', null, [rq.name + (rq.email ? ' · ' + rq.email : '') + (rq.note ? ' — ' + rq.note : '') + ' ',
+            el('button', { type: 'button', class: 'secondary', text: 'Dismiss', onclick: function () {
+              callManageEditors({ action: 'dismiss-request', request_id: rq.id }).then(function () { renderAdmin(main); });
+            } })]));
+        });
+        main.insertBefore(card, main.children[1] || null);
+      }
+    }).catch(function () {});
     callManageEditors({ action: 'list' }).then(function (data) {
       clear(listCard);
       listCard.appendChild(el('h3', { text: 'Editor accounts' }));
