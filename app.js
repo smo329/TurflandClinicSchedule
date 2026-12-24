@@ -842,7 +842,6 @@ function drawWeek(main, d) {
     el('div', { class: 'ls-title', text: 'Turfland Clinic Schedule' }),
     el('div', { class: 'ls-subtitle', text: 'UKHC Family Medicine · Week of ' + fmtDate(d.weekStart) })
   ]));
-  lt.appendChild(el('div', { class: 'pl-weekof', text: 'Week of ' + fmtDate(d.weekStart) }));
   var ltable = el('table', { class: 'pl-table' });
   var lhead = el('tr');
   for (var li = 0; li < 5; li++) {
