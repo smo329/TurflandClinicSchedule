@@ -599,3 +599,7 @@ html[data-theme="dark"] .absence-entry.missing-note{background:#3d2426}
   .site-logo{margin:0 auto}
   .site-header .auth-area{position:absolute;right:18px;top:18px}
 }
+@media print{
+  body.print-highlight .hl-faculty{background:#fff176!important;padding:0 2px}
+  body.print-highlight .hl-app{background:#f8bbd0!important;padding:0 2px}
+}

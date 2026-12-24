@@ -542,13 +542,14 @@ function weekToolbar(current, onChange, extra) {
   (extra || []).forEach(function (n) { bar.appendChild(n); });
   return bar;
 }
-function printWeek(orientation) {
+function printWeek(orientation, highlight) {
   // Landscape is the 11x17 (tabloid) wall print; portrait is letter.
   var size = orientation === 'landscape' ? '17in 11in' : '8.5in 11in';
   $('print-page-style').textContent = '@page { size: ' + size + '; margin: ' +
     (orientation === 'landscape' ? '0.35in' : '0.25in') + '; }';
-  document.body.classList.remove('print-landscape', 'print-portrait');
+  document.body.classList.remove('print-landscape', 'print-portrait', 'print-highlight');
   document.body.classList.add('print-' + orientation);
+  if (highlight) document.body.classList.add('print-highlight');
   window.print();
 }
 function nameList(items) { // items: [{name, tag}]
@@ -648,7 +649,8 @@ function drawWeek(main, d) {
     el('span', { class: 'spacer' }),
     el('button', { type: 'button', class: 'secondary print-btn', onclick: function () { printWeek('landscape'); } }, ['Print Landscape']),
     el('button', { type: 'button', class: 'secondary print-btn', onclick: function () { printWeek('portrait'); } }, ['Print Portrait'])
-  ]));
+  ].concat(isAdmin() ? [el('button', { type: 'button', class: 'secondary print-btn',
+    onclick: function () { printWeek('portrait', true); } }, ['Print Portrait (Highlighted)'])] : [])));
   main.appendChild(el('p', { class: 'swipe-hint muted small no-print', text: '‹ Swipe left/right to change week ›' }));
 
   // half-day notes lookup (jsonb: object keyed variously, or array)
@@ -803,7 +805,15 @@ function drawWeek(main, d) {
         var h = halves[di2 + '|' + half];
         var td = el('td', { class: 'pt-cell' });
         td.appendChild(el('span', { class: 'pt-team team-bg-' + team, text: team }));
-        td.appendChild(el('span', { class: 'pt-names', text: namesText(h.teamLists[team]) }));
+        var ptNames = el('span', { class: 'pt-names' });
+        var sortedTeam = h.teamLists[team].slice().sort(function (x, y) { return sortPeople(x.sort, y.sort); });
+        if (!sortedTeam.length) ptNames.textContent = 'None';
+        sortedTeam.forEach(function (x, xi) {
+          if (xi) ptNames.appendChild(document.createTextNode('\n'));
+          ptNames.appendChild(el('span', { class: 'pt-person', 'data-tag': x.tag || '',
+            'data-day': String(di2), 'data-name': x.name, text: x.name }));
+        });
+        td.appendChild(ptNames);
         tr.appendChild(td);
       }
       pt.appendChild(tr);
@@ -835,6 +845,17 @@ function drawWeek(main, d) {
       text: 'Inpatient: ' + (Object.keys(names).join(', ') || 'None') }));
   }
   pt.appendChild(inRow);
+  (function () {
+    var seenDay = {};
+    ptWrap.querySelectorAll('.pt-person').forEach(function (sp) {
+      var tag = sp.getAttribute('data-tag');
+      if (tag !== 'Faculty' && tag !== 'APP') return;
+      var key = sp.getAttribute('data-day') + '|' + sp.getAttribute('data-name');
+      if (seenDay[key]) return;
+      seenDay[key] = true;
+      sp.classList.add(tag === 'Faculty' ? 'hl-faculty' : 'hl-app');
+    });
+  })();
   ptWrap.appendChild(pt);
   main.appendChild(ptWrap);
 
