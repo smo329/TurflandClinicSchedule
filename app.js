@@ -325,8 +325,8 @@ function renderAuth() {
     var userInput = el('input', { type: 'text', placeholder: 'Username / email', 'aria-label': 'Username or backup email', autocomplete: 'username', required: true });
     var passInput = el('input', { type: 'password', placeholder: 'Password', 'aria-label': 'Password', autocomplete: 'current-password', required: true });
     var form = el('form', { 'aria-label': 'Editor sign in' }, [
-      el('label', { class: 'auth-label', text: 'Username' }), userInput,
-      el('label', { class: 'auth-label', text: 'Password' }), passInput,
+      el('label', { class: 'auth-field' }, [el('span', { text: 'Username' }), userInput]),
+      el('label', { class: 'auth-field' }, [el('span', { text: 'Password' }), passInput]),
       el('button', { type: 'submit' }, ['Sign in'])]);
     form.addEventListener('submit', function (ev) {
       ev.preventDefault();
@@ -923,8 +923,20 @@ function drawWeek(main, d) {
         '<p><b>← / →</b> previous / next week</p>' +
         '<p><b>O</b> Outages / coverage panel</p>' +
         '<p><b>R</b> Rotations panel</p>' +
-        '<p><b>Esc</b> close panel</p></div>';
-      help.addEventListener('click', function () { help.remove(); document.body.style.overflow = ''; });
+        '<p><b>Esc</b> close panel</p>' +
+        '<h4>Color theme</h4><div class="theme-picker-row">' +
+        [['uk-blue','UK Blue'],['dark','Dark'],['slate','Slate'],['teal','Teal'],['plum','Plum'],['contrast','High Contrast']]
+          .map(function (t) { return '<button type="button" class="theme-swatch theme-' + t[0] + '" data-theme-pick="' + t[0] + '">' + t[1] + '</button>'; }).join('') +
+        '</div></div>';
+      help.addEventListener('click', function (ev) {
+        var pick = ev.target.closest && ev.target.closest('[data-theme-pick]');
+        if (pick) {
+          try { localStorage.setItem('turfland-viewer-theme', pick.dataset.themePick); } catch (e) {}
+          applyTheme(pick.dataset.themePick);
+          return;
+        }
+        help.remove(); document.body.style.overflow = '';
+      });
       document.body.style.overflow = 'hidden';
       help.tabIndex = -1;
       setTimeout(function () { var box = help.querySelector('.modal-box'); if (box) { box.tabIndex = -1; box.focus(); } }, 0);

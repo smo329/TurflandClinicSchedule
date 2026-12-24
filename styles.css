@@ -494,3 +494,8 @@ html[data-theme="dark"] .day-today{background:#3a3414}
 .auth-close{flex:none}
 .auth-label{color:#fff;font-size:.85rem;font-weight:600;align-self:center}
 @media (max-width:700px){.auth-label{display:none}}
+.auth-field{display:flex;flex-direction:column;gap:2px;color:#fff;font-size:.8rem;font-weight:600}
+.auth-area{justify-content:flex-end}
+.theme-picker-row{display:flex;flex-wrap:wrap;gap:6px}
+@media (min-width:701px){.theme-picker-btn{display:none}}
+@media (max-width:700px){.auth-field span{display:none}}
