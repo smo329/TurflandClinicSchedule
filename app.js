@@ -918,14 +918,17 @@ function drawWeek(main, d) {
   var drawer = el('aside', { class: 'side-drawer', 'aria-label': 'Side panel' });
   var drawerBody = el('div', { class: 'side-drawer-body' });
   var closeBtn = el('button', { type: 'button', class: 'secondary side-drawer-close',
-    text: 'Close ✕', onclick: function () { drawer.classList.remove('open'); } });
+    text: 'Close ✕', onclick: function () { drawer.classList.remove('open'); document.body.style.overflow = ''; } });
   drawer.appendChild(closeBtn);
   drawer.appendChild(drawerBody);
   main.appendChild(drawer);
+  drawer.setAttribute('tabindex', '-1');
   function openDrawer(panelEl) {
     clear(drawerBody);
     drawerBody.appendChild(panelEl);
     drawer.classList.add('open');
+    document.body.style.overflow = 'hidden';
+    drawer.focus();
   }
   var outBtn = el('button', { type: 'button', class: 'outages-side',
     onclick: function () { openDrawer(absencesPanel(d)); } });
@@ -3840,7 +3843,14 @@ window.addEventListener('keydown', function (e) {
   if (state.view === 'week' && !/INPUT|TEXTAREA|SELECT/.test(tag0) && !(e.target && e.target.isContentEditable) && !document.querySelector('.modal-overlay') && !e.metaKey && !e.ctrlKey && !e.altKey) {
     if (e.key.toLowerCase() === 'o') { var b = document.querySelector('.outages-side:not(.rotations-side)'); if (b) b.click(); return; }
     if (e.key.toLowerCase() === 'r') { var b2 = document.querySelector('.rotations-side'); if (b2) b2.click(); return; }
-    if (e.key === 'Escape') { document.querySelectorAll('.side-drawer.open').forEach(function (d) { d.classList.remove('open'); }); return; }
+    var openDrawerEl = document.querySelector('.side-drawer.open');
+    if (openDrawerEl && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'PageDown' || e.key === 'PageUp')) {
+      e.preventDefault();
+      openDrawerEl.scrollBy(0, (e.key === 'ArrowDown' ? 80 : e.key === 'ArrowUp' ? -80 :
+        e.key === 'PageDown' ? openDrawerEl.clientHeight * 0.9 : -openDrawerEl.clientHeight * 0.9));
+      return;
+    }
+    if (e.key === 'Escape') { document.querySelectorAll('.side-drawer.open').forEach(function (d) { d.classList.remove('open'); }); document.body.style.overflow = ''; return; }
   }
   if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
   var tag = (e.target && e.target.tagName) || '';
