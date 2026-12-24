@@ -457,3 +457,7 @@ input::selection,textarea::selection{background:#005daa;color:#fff}
 @media (display-mode: standalone){
   .theme-picker-btn{position:fixed;right:12px;bottom:64px;z-index:95}
 }
+@media (max-width:700px){
+  .auth-area .auth-form{bottom:calc(48px + env(safe-area-inset-bottom));margin-top:0}
+  .auth-area.auth-open .auth-form{display:flex}
+}

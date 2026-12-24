@@ -325,7 +325,7 @@ function renderAuth() {
     var userInput = el('input', { type: 'text', placeholder: 'Username or backup email', 'aria-label': 'Username or backup email', autocomplete: 'username', required: true });
     var passInput = el('input', { type: 'password', placeholder: 'Password', 'aria-label': 'Password', autocomplete: 'current-password', required: true });
     var form = el('form', { 'aria-label': 'Editor sign in' }, [userInput, passInput,
-      el('button', { type: 'submit' }, ['Editor sign in'])]);
+      el('button', { type: 'submit' }, ['Sign in'])]);
     form.addEventListener('submit', function (ev) {
       ev.preventDefault();
       signIn(userInput.value.trim(), passInput.value);
