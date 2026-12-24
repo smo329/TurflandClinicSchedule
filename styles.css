@@ -484,3 +484,9 @@ html[data-theme="dark"] .day-today{background:#3a3414}
 @media (display-mode: standalone) and (max-width:700px){
   .theme-picker-btn{position:static}
 }
+@media (max-width:700px){
+  .auth-area .auth-form{bottom:calc(56px + env(safe-area-inset-bottom));display:none;gap:8px}
+  .auth-area.auth-open .auth-form{display:flex}
+  .auth-area .auth-form input{flex:1;min-width:0;width:auto}
+  .auth-area .auth-form button{flex:none}
+}
