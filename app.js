@@ -985,6 +985,7 @@ function coverageSelect(currentText, ariaLabel) {
   var chips = el('div', { class: 'coverage-chips' });
   var sel = el('select', { 'aria-label': ariaLabel });
   sel.appendChild(el('option', { value: '', text: '+ Add coverage…' }));
+  sel.appendChild(el('option', { value: 'None', text: 'None — no coverage needed' }));
   state.people.filter(function (p) { return p.active !== false; }).forEach(function (p) {
     sel.appendChild(el('option', { value: p.display_name, text: p.display_name }));
   });
@@ -1003,7 +1004,11 @@ function coverageSelect(currentText, ariaLabel) {
     });
   }
   sel.addEventListener('change', function () {
-    if (sel.value && selected.indexOf(sel.value) === -1) selected.push(sel.value);
+    if (sel.value === 'None') selected = ['None'];
+    else if (sel.value) {
+      selected = selected.filter(function (x) { return x !== 'None'; });
+      if (selected.indexOf(sel.value) === -1) selected.push(sel.value);
+    }
     sel.value = '';
     draw();
   });
@@ -1990,7 +1995,7 @@ function drawEditWeek(main, d) {
     });
     Object.keys(derived).forEach(function (pid) {
       var cov = d.coverageNotes.filter(function (c) { return c.person_id === pid; })[0];
-      if (!cov || !(cov.coverage_text || '').trim()) warnings.push(personName(pid) + ': out with no coverage assigned');
+      if (!cov || !(cov.coverage_text || '').trim()) warnings.push(personName(pid) + ': out with no coverage assigned (pick None if none needed)');
       if (!cov || !(cov.note_override || '').trim()) warnings.push(personName(pid) + ': out with no absence note');
     });
     warnWrap.appendChild(el('h3', { text: warnings.length ? '⚠ Conflicts (' + warnings.length + ')' : '✓ No conflicts' }));
