@@ -585,3 +585,9 @@ html[data-theme="dark"] .absence-entry.missing-note{background:#3d2426}
   .site-header .auth-area{top:auto;bottom:12px}
   .site-logo{max-width:520px}
 }
+@media (min-width:701px){
+  .site-header .header-inner{align-items:flex-start}
+  .site-logo{margin:0}
+  .main-nav{align-self:center}
+  .site-header .auth-area{top:18px;bottom:auto}
+}
