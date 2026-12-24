@@ -3710,6 +3710,32 @@ function renderChangeLog(main) {
   card.appendChild(el('h2', { text: 'Change Log' }));
   var tech = el('input', { type: 'checkbox', 'aria-label': 'Show technical details' });
   card.appendChild(el('label', { class: 'toolbar' }, [tech, ' Show technical details']));
+  if (isAdmin()) {
+    card.appendChild(el('div', { class: 'toolbar' }, [
+      el('button', { type: 'button', class: 'secondary', text: '⬇ Download & prune older than 90 days', onclick: function () {
+        var cutoff = new Date(Date.now() - 90 * 86400000).toISOString();
+        fetchAllRows(function () { return sb.from('change_log').select('*').lt('created_at', cutoff).order('created_at'); })
+          .then(function (rows) {
+            if (!rows.length) { showMessage('Nothing older than 90 days to prune.', 'ok'); return; }
+            var csv = 'id,created_at,actor,table_name,record_key,old_value,new_value\n' + rows.map(function (r) {
+              return [r.id, r.created_at, r.actor, r.table_name, r.record_key,
+                JSON.stringify(r.old_value || ''), JSON.stringify(r.new_value || '')]
+                .map(function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }).join(',');
+            }).join('\n');
+            var a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+            a.download = 'turfland-change-log-before-' + cutoff.slice(0, 10) + '.csv';
+            a.click(); URL.revokeObjectURL(a.href);
+            if (!window.confirm('Downloaded ' + rows.length + ' records. Delete them from the Change Log now?')) return;
+            sb.from('change_log').delete().lt('created_at', cutoff).then(function (r) {
+              if (r.error) throw r.error;
+              showMessage('Pruned ' + rows.length + ' old Change Log records.', 'ok');
+              renderChangeLog(main);
+            }).catch(function (e) { showMessage(errText(e), 'error'); });
+          }).catch(function (e) { showMessage(errText(e), 'error'); });
+      } })
+    ]));
+  }
   var body = el('div'); body.appendChild(el('p', { class: 'loading', text: 'Loading…' }));
   card.appendChild(body); main.appendChild(card);
   var TABLE_LABELS = { assignments: 'Schedule', people: 'People', coverage_notes: 'Absence coverage',
