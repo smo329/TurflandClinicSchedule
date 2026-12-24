@@ -1452,7 +1452,35 @@ function renderCoverage(main) {
   var card = el('details', { class: 'card coverage-search-card' });
   card.appendChild(el('summary', { text: '🔎 Coverage Search — who covered / who was out' }));
   card.appendChild(el('p', { class: 'muted', text: 'Search who covered (coverage text) or who was covered for. Coverage text is shown verbatim.' }));
-  var input = el('input', { type: 'search', placeholder: 'e.g. Heiman', 'aria-label': 'Search coverage' });
+  var input = el('input', { type: 'search', placeholder: 'Type or pick a name…', 'aria-label': 'Search coverage',
+    autocomplete: 'off', class: 'person-combo-input' });
+  var covList = el('div', { class: 'person-combo-list', role: 'listbox' });
+  covList.style.display = 'none';
+  function drawCovCombo() {
+    clear(covList);
+    var q = input.value.trim().toLowerCase();
+    state.people.filter(function (pp) { return pp.active !== false; })
+      .slice().sort(function (a, b) { return a.display_name.localeCompare(b.display_name); })
+      .filter(function (pp) { return !q || (pp.display_name + ' ' + (pp.type || '')).toLowerCase().indexOf(q) !== -1; })
+      .forEach(function (pp) {
+        var item = el('div', { class: 'person-combo-item', role: 'option',
+          text: pp.display_name + (pp.type ? ' · ' + pp.type : '') });
+        item.addEventListener('mousedown', function (e) {
+          e.preventDefault();
+          input.value = pp.display_name;
+          covList.style.display = 'none';
+          run();
+        });
+        covList.appendChild(item);
+      });
+    covList.style.display = covList.children.length ? 'block' : 'none';
+  }
+  input.addEventListener('focus', drawCovCombo);
+  input.addEventListener('click', drawCovCombo);
+  input.addEventListener('input', drawCovCombo);
+  input.addEventListener('blur', function () {
+    setTimeout(function () { covList.style.display = 'none'; }, 150);
+  });
   var covFilter = el('select', { 'aria-label': 'Filter coverage results' }, [
     el('option', { value: 'all', text: 'Show all' }),
     el('option', { value: 'covered', text: 'Only when somebody covered for them' }),
@@ -1560,7 +1588,7 @@ function renderCoverage(main) {
   }
   input.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') run(); });
   card.appendChild(el('div', { class: 'toolbar' }, [
-    el('label', null, ['Search ', input]), covFilter,
+    el('label', { class: 'person-combo' }, ['Search ', input, covList]), covFilter,
     el('button', { type: 'button', onclick: run }, ['Search'])
   ]));
   card.appendChild(out);
