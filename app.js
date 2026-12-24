@@ -838,6 +838,10 @@ function drawWeek(main, d) {
 
   // Landscape print sheet: 11x17 table in the sheet's horizontal style + QR
   var lt = el('div', { class: 'print-landscape-sheet', 'aria-hidden': 'true' });
+  lt.appendChild(el('div', { class: 'ls-header' }, [
+    el('div', { class: 'ls-title', text: 'Turfland Clinic Schedule' }),
+    el('div', { class: 'ls-subtitle', text: 'UKHC Family Medicine · Week of ' + fmtDate(weekStart) })
+  ]));
   lt.appendChild(el('div', { class: 'pl-weekof', text: 'Week of ' + fmtDate(d.weekStart) }));
   var ltable = el('table', { class: 'pl-table' });
   var lhead = el('tr');
