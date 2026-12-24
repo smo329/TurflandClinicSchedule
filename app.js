@@ -2690,7 +2690,10 @@ function drawRotationsEditor(main, blocks) {
             header: fmtShort(startIn.value) + ' – ' + fmtShort(endIn.value)
           }).eq('id', b.id).then(function (r) {
             if (r.error) throw r.error;
-            showMessage((b.label || 'Block') + ' dates saved.', 'ok'); reload();
+            var _y = window.scrollY;
+            showMessage((b.label || 'Block') + ' dates saved.', 'ok');
+            reload();
+            setTimeout(function () { window.scrollTo(0, _y); }, 350);
           }).catch(function (e) { showMessage('Save failed: ' + errText(e), 'error'); });
         } }),
       el('button', { type: 'button', class: 'danger', text: 'Delete block', onclick: function () {
