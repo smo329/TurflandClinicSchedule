@@ -3840,7 +3840,8 @@ document.addEventListener('DOMContentLoaded', init);
 // Arrow keys change week on Week / Edit Week views
 window.addEventListener('keydown', function (e) {
   var tag0 = (e.target && e.target.tagName) || '';
-  if (state.view === 'week' && !/INPUT|TEXTAREA|SELECT/.test(tag0) && !(e.target && e.target.isContentEditable) && !document.querySelector('.modal-overlay') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+  if (state.view === 'week' && !/INPUT|TEXTAREA|SELECT/.test(tag0) && !(e.target && e.target.isContentEditable) && (!document.querySelector('.modal-overlay') || e.key === '?' || e.key === 'Escape') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    if (e.key === '?') { var hb = document.querySelector('.shortcut-help-btn'); if (hb) hb.click(); return; }
     if (e.key.toLowerCase() === 'o') { var b = document.querySelector('.outages-side:not(.rotations-side)'); if (b) b.click(); return; }
     if (e.key.toLowerCase() === 'r') { var b2 = document.querySelector('.rotations-side'); if (b2) b2.click(); return; }
     var openDrawerEl = document.querySelector('.side-drawer.open');
