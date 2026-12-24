@@ -234,7 +234,7 @@ function loadReferenceData() {
     (res[2].data || []).forEach(function (r) { state.settings[r.key] = r.value; });
     if (state.settings.site_title) {
       document.title = state.settings.site_title;
-      $('site-title').textContent = state.settings.site_title;
+      var titleEl = $('site-title'); if (titleEl) titleEl.textContent = state.settings.site_title;
     }
     state.cacheLoaded = true;
   });

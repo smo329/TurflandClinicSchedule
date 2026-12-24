@@ -433,3 +433,5 @@ input::selection,textarea::selection{background:#005daa;color:#fff}
 .logo-pulse{height:26px;margin:0 0 2px}
 .logo-img{height:92px;width:auto;display:block}
 @media (max-width:700px){.logo-img{height:64px;margin:0 auto}}
+.logo-img{height:104px}
+.header-inner{align-items:center}
