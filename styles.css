@@ -490,3 +490,5 @@ html[data-theme="dark"] .day-today{background:#3a3414}
   .auth-area .auth-form input{flex:1;min-width:0;width:auto}
   .auth-area .auth-form button{flex:none}
 }
+.auth-area.auth-open .auth-toggle{display:inline-block}
+.auth-close{flex:none}

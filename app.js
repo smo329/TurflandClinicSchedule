@@ -344,6 +344,14 @@ function renderAuth() {
       area.classList.toggle('auth-open');
       if (area.classList.contains('auth-open')) userInput.focus();
     } }, ['Editor sign in']);
+    var closeAuth = el('button', { class: 'secondary auth-close', type: 'button', text: '✕',
+      'aria-label': 'Close sign in', onclick: function () { area.classList.remove('auth-open'); } });
+    form.appendChild(closeAuth);
+    document.addEventListener('click', function (ev) {
+      if (area.classList.contains('auth-open') && !area.contains(ev.target)) {
+        area.classList.remove('auth-open');
+      }
+    });
     if (!window.matchMedia('(display-mode: standalone)').matches &&
         !window.navigator.standalone) area.appendChild(installBtn);
     var themeBtn = el('button', { class: 'secondary theme-picker-btn', type: 'button',
