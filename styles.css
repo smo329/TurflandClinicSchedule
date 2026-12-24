@@ -674,3 +674,6 @@ html[data-theme="dark"] .absence-entry.missing-note{background:#3d2426}
   .auth-area.auth-open{z-index:900!important}
   .outages-side{z-index:50}
 }
+@media (max-width:700px){
+  .auth-area{position:fixed!important;left:0;right:0;bottom:0;top:auto;width:auto;max-width:none;z-index:900!important}
+}
