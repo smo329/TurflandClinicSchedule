@@ -1872,6 +1872,9 @@ function gridFilter(table, placeholder) {
       if (first.colSpan > 1) { tr.style.display = q ? 'none' : ''; return; }
       tr.style.display = (!q || first.textContent.toLowerCase().indexOf(q) !== -1) ? '' : 'none';
     });
+    document.querySelectorAll('.absence-entry').forEach(function (entry) {
+      entry.style.display = (!q || (entry.getAttribute('data-name') || '').indexOf(q) !== -1) ? '' : 'none';
+    });
   });
   return input;
 }
@@ -1988,6 +1991,7 @@ function drawEditWeek(main, d) {
     Object.keys(derived).forEach(function (pid) {
       var cov = d.coverageNotes.filter(function (c) { return c.person_id === pid; })[0];
       if (!cov || !(cov.coverage_text || '').trim()) warnings.push(personName(pid) + ': out with no coverage assigned');
+      if (!cov || !(cov.note_override || '').trim()) warnings.push(personName(pid) + ': out with no absence note');
     });
     warnWrap.appendChild(el('h3', { text: warnings.length ? '⚠ Conflicts (' + warnings.length + ')' : '✓ No conflicts' }));
     warnings.slice(0, 30).forEach(function (w) { warnWrap.appendChild(el('p', { class: 'small warn-line', text: w })); });
@@ -2214,8 +2218,11 @@ function drawEditWeek(main, d) {
       value: (cov.note_override && ABSENCE_NOTES.indexOf(cov.note_override) === -1) ? cov.note_override : '',
       'aria-label': 'Custom absence note for ' + personName(pid) });
     var coverageInput = coverageSelect(cov.coverage_text || '', 'Coverage for ' + personName(pid));
-    covCard.appendChild(el('div', { class: 'field-row' }, [
-      el('div', { class: 'field' }, [el('label', { text: personName(pid) }),
+    var missingNote = !(cov.note_override || '').trim();
+    covCard.appendChild(el('div', { class: 'field-row absence-entry' + (missingNote ? ' missing-note' : ''),
+      'data-name': personName(pid).toLowerCase() }, [
+      el('div', { class: 'field absence-person' }, [el('label', { text: personName(pid) +
+          (missingNote ? ' ⚠ no note' : '') }),
         el('p', { class: 'muted', text: derivedText || cov.dates_text || '—' })]),
       el('div', { class: 'field' }, [el('label', { text: 'Note' }), noteInput, noteFree]),
       el('div', { class: 'field' }, [el('label', { text: 'Coverage' }), coverageInput]),

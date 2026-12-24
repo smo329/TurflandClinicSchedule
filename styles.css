@@ -573,3 +573,9 @@ html[data-theme="dark"] tr.cov-both td{background:#4a3f14}
 .edit-side .field-row{gap:6px;margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--border)}
 .edit-side p{margin:2px 0}
 .edit-side .field{gap:2px}
+.edit-side h3{border-bottom:2px solid var(--border);padding-bottom:6px}
+.absence-entry{background:var(--bg,#f4f6f9);border:1px solid var(--border);border-radius:10px;padding:10px}
+.absence-person label{font-size:1rem;font-weight:800}
+.absence-entry.missing-note{border:2px solid #c0392b;background:#fdf0ef}
+.absence-entry.missing-note .absence-person label{color:#c0392b}
+html[data-theme="dark"] .absence-entry.missing-note{background:#3d2426}
