@@ -639,3 +639,8 @@ html[data-theme="dark"] .absence-entry.missing-note{background:#3d2426}
 }
 .auth-links{display:flex;gap:10px;align-items:center;flex-wrap:wrap;grid-column:1/-1}
 .link-btn{background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;padding:2px}
+.auth-form{flex-wrap:wrap}
+.auth-links{order:5;width:100%}
+.auth-panel{order:6;width:100%}
+.auth-panel-box{display:flex;flex-direction:column;gap:8px;background:var(--surface,#fff);color:#12212f;border-radius:12px;padding:12px;margin-top:8px;max-width:340px}
+.auth-panel-box input{width:100%;box-sizing:border-box}

@@ -348,39 +348,59 @@ function renderAuth() {
     } }, ['Sign in']);
     var closeAuth = el('button', { class: 'secondary auth-close', type: 'button', text: '✕',
       'aria-label': 'Close sign in', onclick: function () { area.classList.remove('auth-open'); } });
+    var authPanel = el('div', { class: 'auth-panel' });
+    function pubCall(body) {
+      return fetch(cfg.SUPABASE_URL + '/functions/v1/manage-editors', { method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: cfg.SUPABASE_ANON_KEY,
+          Authorization: 'Bearer ' + cfg.SUPABASE_ANON_KEY },
+        body: JSON.stringify(body) }).then(function (r) { return r.json(); });
+    }
     var authLinks = el('div', { class: 'auth-links' }, [
       el('button', { type: 'button', class: 'link-btn', text: 'Request account', onclick: function () {
-        var name = window.prompt('Your name:'); if (!name) return;
-        var email = window.prompt('UK email (optional):') || '';
-        var note = window.prompt('Why do you need an account? (optional)') || '';
-        fetch(cfg.SUPABASE_URL + '/functions/v1/manage-editors', { method: 'POST',
-          headers: { 'Content-Type': 'application/json', apikey: cfg.SUPABASE_ANON_KEY,
-            Authorization: 'Bearer ' + cfg.SUPABASE_ANON_KEY },
-          body: JSON.stringify({ action: 'request-account', name: name, email: email, note: note }) })
-          .then(function (r) { return r.json(); })
-          .then(function (d) { showMessage(d.ok ? 'Request sent — Skyler will set up your account.' : (d.error || 'Request failed.'), d.ok ? 'ok' : 'error'); });
+        clear(authPanel);
+        var nm = el('input', { type: 'text', placeholder: 'Your name' });
+        var em = el('input', { type: 'email', placeholder: 'UK email (optional)' });
+        var nt = el('input', { type: 'text', placeholder: 'Why do you need an account? (optional)' });
+        authPanel.appendChild(el('div', { class: 'auth-panel-box' }, [
+          el('strong', { text: 'Request account' }), nm, em, nt,
+          el('button', { type: 'button', text: 'Send request', onclick: function () {
+            if (!nm.value.trim()) { showMessage('Name required.', 'error'); return; }
+            pubCall({ action: 'request-account', name: nm.value.trim(), email: em.value.trim(), note: nt.value.trim() })
+              .then(function (d) { showMessage(d.ok ? 'Request sent — Skyler will set up your account.' : (d.error || 'Request failed.'), d.ok ? 'ok' : 'error'); if (d.ok) clear(authPanel); });
+          } }),
+          el('button', { type: 'button', class: 'secondary', text: 'Cancel', onclick: function () { clear(authPanel); } })
+        ]));
+        nm.focus();
       } }),
       el('button', { type: 'button', class: 'link-btn', text: 'Forgot password?', onclick: function () {
-        var uname = window.prompt('Username:'); if (!uname) return;
-        fetch(cfg.SUPABASE_URL + '/functions/v1/manage-editors', { method: 'POST',
-          headers: { 'Content-Type': 'application/json', apikey: cfg.SUPABASE_ANON_KEY,
-            Authorization: 'Bearer ' + cfg.SUPABASE_ANON_KEY },
-          body: JSON.stringify({ action: 'get-question', username: uname }) })
-          .then(function (r) { return r.json(); }).then(function (d) {
-            if (!d.question) { showMessage('No security question set for that account — contact Skyler to reset.', 'error'); return; }
-            var ans = window.prompt(d.question); if (!ans) return;
-            var pw = window.prompt('New password (8+ characters):'); if (!pw) return;
-            fetch(cfg.SUPABASE_URL + '/functions/v1/manage-editors', { method: 'POST',
-              headers: { 'Content-Type': 'application/json', apikey: cfg.SUPABASE_ANON_KEY,
-                Authorization: 'Bearer ' + cfg.SUPABASE_ANON_KEY },
-              body: JSON.stringify({ action: 'reset-with-answer', username: uname, answer: ans, password: pw }) })
-              .then(function (r) { return r.json(); })
-              .then(function (d2) { showMessage(d2.ok ? 'Password reset — sign in with your new password.' : (d2.error || 'Reset failed.'), d2.ok ? 'ok' : 'error'); });
-          });
+        clear(authPanel);
+        var un = el('input', { type: 'text', placeholder: 'Username' });
+        var step = el('div');
+        authPanel.appendChild(el('div', { class: 'auth-panel-box' }, [
+          el('strong', { text: 'Forgot password' }), un,
+          el('button', { type: 'button', text: 'Get my question', onclick: function () {
+            pubCall({ action: 'get-question', username: un.value.trim() }).then(function (d) {
+              clear(step);
+              if (!d.question) { step.appendChild(el('p', { text: 'No security question set — contact Skyler to reset.' })); return; }
+              var ans = el('input', { type: 'text', placeholder: d.question });
+              var pw = el('input', { type: 'password', placeholder: 'New password (8+ characters)' });
+              step.appendChild(el('p', { text: d.question }));
+              step.appendChild(ans); step.appendChild(pw);
+              step.appendChild(el('button', { type: 'button', text: 'Reset password', onclick: function () {
+                pubCall({ action: 'reset-with-answer', username: un.value.trim(), answer: ans.value, password: pw.value })
+                  .then(function (d2) { showMessage(d2.ok ? 'Password reset — sign in with your new password.' : (d2.error || 'Reset failed.'), d2.ok ? 'ok' : 'error'); if (d2.ok) clear(authPanel); });
+              } }));
+            });
+          } }),
+          el('button', { type: 'button', class: 'secondary', text: 'Cancel', onclick: function () { clear(authPanel); } }),
+          step
+        ]));
+        un.focus();
       } }),
       el('span', { class: 'muted small', text: 'No sign-in needed to view.' })
     ]);
     form.appendChild(authLinks);
+    form.appendChild(authPanel);
     form.appendChild(closeAuth);
     document.addEventListener('click', function (ev) {
       if (!window.matchMedia('(max-width: 700px)').matches) return;
