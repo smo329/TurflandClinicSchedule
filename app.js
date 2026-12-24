@@ -2115,10 +2115,17 @@ function renderPeopleEditor(main) {
   var listCard = el('section', { class: 'card' });
   main.appendChild(formCard); main.appendChild(listCard);
 
-  function drawForm() {
-    clear(formCard);
-    var p = editing || {};
-    formCard.appendChild(el('h3', { text: editing ? 'Edit ' + p.display_name : 'Add person' }));
+  var addOpen = false;
+  function drawForm(container, person, onDone) {
+    container = container || formCard;
+    clear(container);
+    var p = person || editing || {};
+    if (!person && !addOpen) {
+      container.appendChild(el('button', { type: 'button', class: 'secondary', text: '＋ Add person',
+        onclick: function () { addOpen = true; drawForm(); } }));
+      return;
+    }
+    container.appendChild(el('h3', { text: (person || editing) ? 'Edit ' + p.display_name : 'Add person' }));
     var displayName = textField('Name (last name)', p.display_name);
     var type = selectField('Type', TYPES.map(function (t) { return [t, t]; }), p.type || 'Resident');
     var team = selectField('Team', [['', '(none)']].concat(TEAMS.map(function (t) { return [t, t]; }))
@@ -2129,17 +2136,17 @@ function renderPeopleEditor(main) {
     var start = textField('Start date', p.start_date, { type: 'date' });
     var end = textField('End date', p.end_date, { type: 'date' });
     var active = selectField('Active', [['true', 'Yes'], ['false', 'No']], p.active === false ? 'false' : 'true');
-    formCard.appendChild(el('div', { class: 'field-row' }, [displayName.wrap, type.wrap, team.wrap, teamRaw.wrap]));
+    container.appendChild(el('div', { class: 'field-row' }, [displayName.wrap, type.wrap, team.wrap, teamRaw.wrap]));
     var staysPgy4 = el('input', { type: 'checkbox', 'aria-label': 'Stays for PGY4' });
     staysPgy4.checked = !!p.stays_pgy4;
     var staysWrap = el('div', { class: 'field' }, [
       el('label', { text: 'PGY4' }),
       el('label', { class: 'toolbar' }, [staysPgy4, ' Stays for PGY4 (chief / incoming PGY4)'])
     ]);
-    formCard.appendChild(el('div', { class: 'field-row' }, [pgyStartFY.wrap, staysWrap, start.wrap, end.wrap, active.wrap]));
+    container.appendChild(el('div', { class: 'field-row' }, [pgyStartFY.wrap, staysWrap, start.wrap, end.wrap, active.wrap]));
     var pgyHint = el('p', { class: 'muted small',
       text: 'Most PGY3s graduate — leave “Stays for PGY4” unchecked and they show as Graduated instead of moving to PGY4. For a PGY4 joining from elsewhere, set PGY1 fiscal year three years before they arrive (e.g. arriving Jul 2027 = PGY1 FY2025) and check the box.' });
-    formCard.appendChild(pgyHint);
+    container.appendChild(pgyHint);
     function syncConditionalFields() {
       pgyStartFY.wrap.style.display = type.input.value === 'Resident' ? '' : 'none';
       staysWrap.style.display = type.input.value === 'Resident' ? '' : 'none';
@@ -2149,7 +2156,7 @@ function renderPeopleEditor(main) {
     type.input.addEventListener('change', syncConditionalFields);
     team.input.addEventListener('change', syncConditionalFields);
     syncConditionalFields();
-    formCard.appendChild(el('div', { class: 'toolbar' }, [
+    container.appendChild(el('div', { class: 'toolbar' }, [
       el('button', { type: 'button', onclick: function () {
         var payload = {
           display_name: displayName.input.value.trim(),
@@ -2171,16 +2178,24 @@ function renderPeopleEditor(main) {
           showMessage('Residents need a PGY1 fiscal year (e.g. 2028 for the class starting Jul 2027) so they move up each year.', 'warning'); return;
         }
         if (payload.type !== 'Resident') { payload.pgy_start_fy = null; payload.pgy = null; }
-        var q = editing ? sb.from('people').update(payload).eq('id', editing.id)
+        var editTarget = person || editing;
+        var q = editTarget ? sb.from('people').update(payload).eq('id', editTarget.id)
                         : sb.from('people').insert(payload);
         q.then(function (r) {
           if (r.error) throw r.error;
           showMessage('Person saved.', 'ok');
-          editing = null;
-          return loadReferenceData().then(function () { drawForm(); drawList(); });
+          editing = null; addOpen = false;
+          var y = window.scrollY;
+          return loadReferenceData().then(function () {
+            drawForm(); drawList(); window.scrollTo(0, y);
+            if (onDone) onDone();
+          });
         }).catch(function (e) { showMessage('Save failed: ' + errText(e), 'error'); });
-      } }, [editing ? 'Save changes' : 'Add person']),
-      editing ? el('button', { type: 'button', class: 'secondary', onclick: function () { editing = null; drawForm(); } }, ['Cancel']) : null
+      } }, [(person || editing) ? 'Save changes' : 'Add person']),
+      el('button', { type: 'button', class: 'secondary', onclick: function () {
+        editing = null; addOpen = false;
+        if (person) { drawList(); } else drawForm();
+      } }, ['Cancel'])
     ]));
   }
   function drawList() {
@@ -2191,14 +2206,22 @@ function renderPeopleEditor(main) {
       return el('th', { text: h, scope: 'col' });
     })));
     state.people.forEach(function (p) {
-      table.appendChild(el('tr', null, [
+      var row = el('tr', null, [
         el('td', { text: p.display_name }), el('td', { text: p.type || '' }),
         el('td', { text: p.team || p.team_raw || '' }),
         el('td', { text: pgyLabel(p) }),
         el('td', { text: p.start_date || '' }), el('td', { text: p.end_date || '' }),
         el('td', { text: p.active === false ? 'No' : 'Yes' }),
         el('td', null, [
-          el('button', { type: 'button', class: 'secondary', onclick: function () { editing = p; drawForm(); window.scrollTo(0, 0); } }, ['Edit']),
+          el('button', { type: 'button', class: 'secondary', onclick: function () {
+            var existing = table.querySelector('.inline-edit-row');
+            if (existing) existing.remove();
+            var editRow = el('tr', { class: 'inline-edit-row' });
+            var cell = el('td'); cell.colSpan = 8;
+            editRow.appendChild(cell);
+            row.after(editRow);
+            drawForm(cell, p);
+          } }, ['Edit']),
           ' ',
           p.active === false
             ? el('button', { type: 'button', class: 'secondary', onclick: function () { setActive(p, true); } }, ['Reactivate'])
@@ -2206,7 +2229,8 @@ function renderPeopleEditor(main) {
                 if (window.confirm('Deactivate ' + p.display_name + '? Their schedule history is kept.')) setActive(p, false);
               } }, ['Deactivate'])
         ])
-      ]));
+      ]);
+      table.appendChild(row);
     });
     listCard.appendChild(el('div', { class: 'table-wrap' }, [table]));
   }
