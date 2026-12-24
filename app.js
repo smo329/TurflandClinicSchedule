@@ -1377,12 +1377,25 @@ function renderCoverage(main) {
   clear(main);
   // Upcoming outages & coverage (QR landing): next 14 days, no search needed
   var upCard = el('section', { class: 'card' });
-  upCard.appendChild(el('h2', { text: 'Outages & Coverage — Next 14 Days' }));
+  upCard.appendChild(el('h2', { text: 'Outages & Coverage' }));
+  var fromInput = el('input', { type: 'date', value: todayISO(), 'aria-label': 'From date' });
+  var toInput = el('input', { type: 'date', value: addDaysISO(todayISO(), 13), 'aria-label': 'Through date' });
+  var rangeBar = el('div', { class: 'toolbar no-print' }, [
+    el('label', null, ['From ', fromInput]), el('label', null, ['Through ', toInput]),
+    el('button', { type: 'button', class: 'secondary', onclick: function () {
+      fromInput.value = todayISO(); toInput.value = addDaysISO(todayISO(), 13); loadRange();
+    } }, ['Next 14 days'])
+  ]);
+  upCard.appendChild(rangeBar);
   var upOut = el('div', null, [el('p', { class: 'loading', text: 'Loading…' })]);
   upCard.appendChild(upOut);
   main.appendChild(upCard);
-  (function () {
-    var today = todayISO(), end = addDaysISO(today, 13);
+  fromInput.addEventListener('change', loadRange);
+  toInput.addEventListener('change', loadRange);
+  function loadRange() {
+    var today = fromInput.value || todayISO(), end = toInput.value || addDaysISO(today, 13);
+    if (end < today) { var tmp = today; today = end; end = tmp; }
+    clear(upOut); upOut.appendChild(el('p', { class: 'loading', text: 'Loading…' }));
     Promise.all([
       fetchAssignments(today, end),
       sb.from('coverage_notes').select('*').gte('week_start', mondayOfISO(today))
@@ -1405,7 +1418,7 @@ function renderCoverage(main) {
         return { name: personName(pid), dates: collapseAbsenceDates(byKey[key], wk),
           note: cov.note_override || 'OUT', coverage: cov.coverage_text || '',
           sort: state.peopleById[pid], first: byKey[key].map(function (e) { return e.date; }).sort()[0],
-          isToday: byKey[key].some(function (e) { return e.date === today; }) };
+          isToday: byKey[key].some(function (e) { return e.date === todayISO(); }) };
       });
       (res[2].data || []).forEach(function (m) {
         rows.push({ name: m.display_name, dates: m.dates_text || '', note: m.note || '',
@@ -1413,7 +1426,7 @@ function renderCoverage(main) {
       });
       rows.sort(function (a, b) { return String(a.first).localeCompare(String(b.first)); });
       clear(upOut);
-      if (!rows.length) { upOut.appendChild(el('p', { class: 'muted', text: 'No outages in the next 14 days.' })); return; }
+      if (!rows.length) { upOut.appendChild(el('p', { class: 'muted', text: 'No outages in that date range.' })); return; }
       var table = el('table', { 'aria-label': 'Upcoming outages and coverage' });
       table.appendChild(el('tr', null, ['Name', 'Dates', 'Note', 'Coverage'].map(function (h) {
         return el('th', { text: h, scope: 'col' });
@@ -1431,9 +1444,10 @@ function renderCoverage(main) {
     }).catch(function (e) {
       clear(upOut); upOut.appendChild(el('p', { class: 'error-text', text: errText(e) }));
     });
-  })();
-  var card = el('section', { class: 'card' });
-  card.appendChild(el('h2', { text: 'Coverage Search' }));
+  }
+  loadRange();
+  var card = el('details', { class: 'card coverage-search-card' });
+  card.appendChild(el('summary', { text: '🔎 Coverage Search — who covered / was covered for' }));
   card.appendChild(el('p', { class: 'muted', text: 'Search who covered (coverage text) or who was covered for. Coverage text is shown verbatim.' }));
   var input = el('input', { type: 'search', placeholder: 'e.g. Heiman', 'aria-label': 'Search coverage' });
   var out = el('div', { 'aria-live': 'polite' });
@@ -1499,6 +1513,10 @@ function renderCoverage(main) {
           if (isMatchedPerson) totalHalfDays += Math.max(0, abs.length);
         });
         clear(out);
+        out.appendChild(el('p', { class: 'small' }, [
+          el('span', { class: 'cov-legend cov-covered', text: 'Was covered for' }), ' ',
+          el('span', { class: 'cov-legend cov-coverer', text: 'Covered for someone else' })
+        ]));
         out.appendChild(el('p', null, [
           el('strong', { text: entries.length + ' coverage entr' + (entries.length === 1 ? 'y' : 'ies') + ' found.' }),
           matchedPeople.length
@@ -1511,7 +1529,10 @@ function renderCoverage(main) {
           return el('th', { text: h, scope: 'col' });
         })));
         entries.forEach(function (e) {
-          table.appendChild(el('tr', null, [
+          var isCovered = matchedPeople.some(function (mp) { return mp.id === e.person_id; }) ||
+            e.coveredFor.toLowerCase().indexOf(q.toLowerCase()) !== -1;
+          var isCoverer = (e.coverage || '').toLowerCase().indexOf(q.toLowerCase()) !== -1;
+          table.appendChild(el('tr', { class: isCovered && isCoverer ? 'cov-both' : isCovered ? 'cov-covered-row' : 'cov-coverer-row' }, [
             el('td', { text: fmtDate(e.week_start) }),
             el('td', { text: e.coveredFor }),
             el('td', { text: e.dates_text || e.derivedDates || '' }),
@@ -1529,7 +1550,7 @@ function renderCoverage(main) {
     el('button', { type: 'button', onclick: run }, ['Search'])
   ]));
   card.appendChild(out);
-  main.appendChild(card);
+  main.insertBefore(card, upCard);
 }
 
 // ---------- People directory ----------

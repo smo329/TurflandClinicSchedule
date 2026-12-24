@@ -538,3 +538,12 @@ html[data-theme="dark"] .day-today{background:#3a3414}
   .main-nav{justify-content:center}
   .site-header .auth-area{position:absolute;right:18px;top:18px}
 }
+.coverage-search-card summary{cursor:pointer;font-weight:700;font-size:1.05rem}
+.cov-legend{padding:2px 8px;border-radius:999px;font-weight:600}
+.cov-covered{background:#dbeafe}.cov-coverer{background:#dcfce7}
+tr.cov-covered-row td{background:#eff6ff}
+tr.cov-coverer-row td{background:#f0fdf4}
+tr.cov-both td{background:#fef9c3}
+html[data-theme="dark"] tr.cov-covered-row td{background:#1e3a5f}
+html[data-theme="dark"] tr.cov-coverer-row td{background:#1c3a26}
+html[data-theme="dark"] tr.cov-both td{background:#4a3f14}
