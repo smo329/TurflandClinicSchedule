@@ -551,3 +551,6 @@ html[data-theme="dark"] tr.cov-both td{background:#4a3f14}
 .block-row-label{white-space:nowrap}
 .block-gap-warning{font-weight:700;margin:4px 0}
 @media (max-width:900px){.block-row{grid-template-columns:1fr auto auto;flex-wrap:wrap}}
+.block-row{grid-template-columns:250px 170px 14px 170px 230px 130px}
+.block-row input[type="date"]{width:170px;box-sizing:border-box}
+.block-row button{width:100%;box-sizing:border-box;white-space:nowrap}
