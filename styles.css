@@ -686,3 +686,4 @@ html[data-theme="dark"] .absence-entry.missing-note{background:#3d2426}
   .field-row{flex-wrap:wrap}
   .field-row input{flex:1 1 140px;min-width:0;box-sizing:border-box}
 }
+.field-row label{display:flex;flex-direction:column;gap:4px;font-weight:600}

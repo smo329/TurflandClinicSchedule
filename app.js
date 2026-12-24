@@ -3916,7 +3916,7 @@ function renderAccount(main) {
         .then(function () { showMessage('Recovery question saved.', 'ok'); })
         .catch(function (e) { showMessage(e.message, 'error'); });
     } });
-    card.appendChild(el('div', { class: 'field-row' }, [q, a, btn]));
+    card.appendChild(el('div', { class: 'field-row' }, [el('label', null, ['Question', q]), el('label', null, ['Answer', a]), btn]));
   })();
   card.appendChild(el('h4', { text: 'Change password' }));
   var pw1 = el('input', { type: 'password', placeholder: 'New password', 'aria-label': 'New password', autocomplete: 'new-password' });
