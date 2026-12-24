@@ -1452,7 +1452,7 @@ function renderCoverage(main) {
   var input = el('input', { type: 'search', placeholder: 'e.g. Heiman', 'aria-label': 'Search coverage' });
   var covFilter = el('select', { 'aria-label': 'Filter coverage results' }, [
     el('option', { value: 'all', text: 'Show all' }),
-    el('option', { value: 'covered', text: 'Only when they were out' }),
+    el('option', { value: 'covered', text: 'Only when somebody covered for them' }),
     el('option', { value: 'coverer', text: 'Only when they covered' })
   ]);
   covFilter.addEventListener('change', function () { if (input.value.trim()) run(); });
@@ -1520,7 +1520,7 @@ function renderCoverage(main) {
         });
         clear(out);
         out.appendChild(el('p', { class: 'small' }, [
-          el('span', { class: 'cov-legend cov-covered', text: 'They were out' }), ' ',
+          el('span', { class: 'cov-legend cov-covered', text: 'Somebody covered for them' }), ' ',
           el('span', { class: 'cov-legend cov-coverer', text: 'Covered for someone else' })
         ]));
         out.appendChild(el('p', null, [
