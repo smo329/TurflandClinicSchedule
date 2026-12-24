@@ -507,3 +507,10 @@ html[data-theme="dark"] .day-today{background:#3a3414}
   .auth-close{flex:none;padding:6px 10px}
   .theme-picker-btn{margin-left:auto}
 }
+@media (max-width:700px){
+  .auth-area.auth-open .auth-form{display:grid;grid-template-columns:1fr 1fr auto auto;align-items:end}
+  .auth-field{min-width:0}
+  .auth-field input{width:100%;min-width:0;box-sizing:border-box}
+  .auth-area{justify-content:space-between}
+  .theme-picker-btn{margin-left:0}
+}
