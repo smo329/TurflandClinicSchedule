@@ -1104,13 +1104,34 @@ function renderProvider(main) {
   var sel = personSelect('provider-person', true);
   sel.style.display = 'none';
   var search = el('input', { type: 'search', placeholder: 'Type or pick a name…',
-    'aria-label': 'Search people by name', list: 'provider-person-list', autocomplete: 'off' });
-  var personList = el('datalist', { id: 'provider-person-list' });
-  state.people.filter(function (p) { return p.active !== false; })
-    .slice().sort(function (a, b) { return a.display_name.localeCompare(b.display_name); })
-    .forEach(function (p) {
-      personList.appendChild(el('option', { value: p.display_name + (p.type ? ' · ' + p.type : '') }));
+    'aria-label': 'Search people by name', autocomplete: 'off', class: 'person-combo-input' });
+  var personList = el('div', { class: 'person-combo-list', role: 'listbox' });
+  personList.style.display = 'none';
+  var comboPeople = state.people.filter(function (p) { return p.active !== false; })
+    .slice().sort(function (a, b) { return a.display_name.localeCompare(b.display_name); });
+  function drawCombo() {
+    clear(personList);
+    var q = search.value.trim().toLowerCase();
+    comboPeople.filter(function (p) {
+      return !q || (p.display_name + ' ' + (p.type || '')).toLowerCase().indexOf(q) !== -1;
+    }).forEach(function (p) {
+      var item = el('div', { class: 'person-combo-item', role: 'option',
+        text: p.display_name + (p.type ? ' · ' + p.type : '') });
+      item.addEventListener('mousedown', function (e) {
+        e.preventDefault();
+        search.value = item.textContent;
+        personList.style.display = 'none';
+        if (sel.value !== p.id) { sel.value = p.id; loadPerson(); }
+      });
+      personList.appendChild(item);
     });
+    personList.style.display = personList.children.length ? 'block' : 'none';
+  }
+  search.addEventListener('focus', drawCombo);
+  search.addEventListener('click', drawCombo);
+  search.addEventListener('blur', function () {
+    setTimeout(function () { personList.style.display = 'none'; }, 150);
+  });
   var statusSel = el('select', { 'aria-label': 'Filter by status' });
   statusSel.appendChild(el('option', { value: '', text: 'All statuses' }));
   state.statuses.filter(function (s) { return s.active !== false; }).forEach(function (s) {
@@ -1194,6 +1215,7 @@ function renderProvider(main) {
       }).catch(function (e) { clear(results); results.appendChild(el('p', { class: 'error-text', text: errText(e) })); });
   }
   search.addEventListener('input', function () {
+    drawCombo();
     var q = search.value.trim().toLowerCase();
     var match = Array.prototype.filter.call(sel.options, function (o) {
       return o.value && o.textContent.toLowerCase() === q;
@@ -1209,7 +1231,7 @@ function renderProvider(main) {
   fySel.addEventListener('change', function () { fillMonths(); drawResults(); });
 
   card.appendChild(el('div', { class: 'toolbar' }, [
-    el('label', null, ['Person ', search, personList, sel]),
+    el('label', { class: 'person-combo' }, ['Person ', search, personList, sel]),
     el('label', null, ['Status ', statusSel]),
     el('label', null, ['Fiscal year ', fySel]),
     el('label', null, ['Month ', monthSel])
