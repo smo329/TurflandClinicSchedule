@@ -581,3 +581,7 @@ html[data-theme="dark"] tr.cov-both td{background:#4a3f14}
 html[data-theme="dark"] .absence-entry.missing-note{background:#3d2426}
 .app-main>h2{text-align:center}
 .week-toolbar{justify-content:center}
+@media (min-width:701px){
+  .site-header .auth-area{top:auto;bottom:12px}
+  .site-logo{max-width:520px}
+}
