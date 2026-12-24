@@ -294,6 +294,10 @@ Deno.serve(async (req: Request) => {
         if (!activating && profile.id === callerId) {
           return fail("You cannot deactivate your own admin account.", 400);
         }
+        if (!activating && profile.role === "admin") {
+          const { count } = await admin.from("profiles").select("id", { count: "exact", head: true }).eq("role", "admin").eq("active", true);
+          if ((count ?? 0) <= 1) return fail("At least one active admin is required.", 400);
+        }
 
         const { data: updated, error: updateError } = await admin
           .from("profiles")
@@ -331,6 +335,10 @@ Deno.serve(async (req: Request) => {
         if (!profile) return fail(`No editor account named "${username}".`, 404);
         if (profile.id === callerId && role !== "admin") {
           return fail("You cannot remove your own admin role.", 400);
+        }
+        if (profile.role === "admin" && role !== "admin") {
+          const { count } = await admin.from("profiles").select("id", { count: "exact", head: true }).eq("role", "admin").eq("active", true);
+          if ((count ?? 0) <= 1) return fail("At least one active admin is required.", 400);
         }
 
         const { data: updated, error: updateError } = await admin

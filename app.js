@@ -3656,6 +3656,7 @@ function renderAdmin(main) {
         var roleSel = el('select', { 'aria-label': 'Role for ' + ed.username });
         ['viewer', 'editor', 'admin'].forEach(function (r) { roleSel.appendChild(el('option', { value: r, text: r })); });
         roleSel.value = ed.role;
+        if (state.profile && ed.username === state.profile.username) { roleSel.disabled = true; roleSel.title = 'Your own admin role is locked'; }
         roleSel.addEventListener('change', function () {
           callManageEditors({ action: 'set-role', username: ed.username, role: roleSel.value })
             .then(function () { ok(ed.username + ' is now ' + roleSel.value + '.'); load(); }).catch(fail);
