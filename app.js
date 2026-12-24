@@ -366,7 +366,13 @@ function renderAuth() {
           el('button', { type: 'button', text: 'Send request', onclick: function () {
             if (!nm.value.trim()) { showMessage('Name required.', 'error'); return; }
             pubCall({ action: 'request-account', name: nm.value.trim(), email: em.value.trim(), note: nt.value.trim() })
-              .then(function (d) { showMessage(d.ok ? 'Request sent — Skyler will set up your account.' : (d.error || 'Request failed.'), d.ok ? 'ok' : 'error'); if (d.ok) clear(authPanel); });
+              .then(function (d) {
+                if (d.ok) { clear(authPanel); authPanel.appendChild(el('div', { class: 'auth-panel-box' }, [
+                  el('strong', { text: '✓ Request sent' }),
+                  el('p', { text: 'Skyler will set up your account and let you know your username and temporary password.' }),
+                  el('button', { type: 'button', text: 'Done', onclick: function () { clear(authPanel); } })])); }
+                else showMessage(d.error || 'Request failed.', 'error');
+              });
           } }),
           el('button', { type: 'button', class: 'secondary', text: 'Cancel', onclick: function () { clear(authPanel); } })
         ]));
