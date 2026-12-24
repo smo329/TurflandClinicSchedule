@@ -657,3 +657,5 @@ html[data-theme="dark"] .absence-entry.missing-note{background:#3d2426}
   .auth-area .auth-field{flex:1}
   .auth-panel-box{max-width:none;box-shadow:0 12px 32px rgba(0,0,0,.35)}
 }
+.auth-area input::selection,.auth-area input:-webkit-autofill::selection{background:#005daa!important;color:#fff!important;-webkit-text-fill-color:#fff!important}
+.auth-area input{user-select:text!important;-webkit-user-select:text!important}
