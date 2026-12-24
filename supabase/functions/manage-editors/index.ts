@@ -56,6 +56,7 @@ interface RequestBody {
   answer?: string;
   question?: string;
   request_id?: string;
+  confirm_password?: string;
 }
 
 Deno.serve(async (req: Request) => {
@@ -117,6 +118,7 @@ Deno.serve(async (req: Request) => {
     if(!prof.security_answer_hash) return fail("No security question set. Contact Skyler.",400);
     if(await hashAns(pub.answer??"")!==prof.security_answer_hash) return fail("Answer does not match.",403);
     if((pub.password??"").length<8) return fail("Password must be at least 8 characters.",400);
+    if(pub.confirm_password!==undefined && pub.confirm_password!==pub.password) return fail("Passwords do not match.",400);
     const {error:ue}=await adminP.auth.admin.updateUserById(prof.id,{password:pub.password});
     if(ue) return fail(ue.message,500);
     return json({ok:true});

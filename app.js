@@ -396,14 +396,14 @@ function renderAuth() {
               step.appendChild(el('p', { text: d.question }));
               step.appendChild(ans); step.appendChild(pw); step.appendChild(pw2);
               step.appendChild(el('button', { type: 'button', text: 'Reset password', onclick: function () {
-                if (pw.value !== pw2.value) { step.appendChild(el('p', { class: 'error-text', text: 'Passwords do not match.' })); return; }
-                pubCall({ action: 'reset-with-answer', username: un.value.trim(), answer: ans.value, password: pw.value })
+                pubCall({ action: 'reset-with-answer', username: un.value.trim(), answer: ans.value, password: pw.value, confirm_password: pw2.value })
                   .then(function (d2) {
                   if (d2.ok) { clear(authPanel); authPanel.appendChild(el('div', { class: 'auth-panel-box' }, [
                     el('strong', { text: '✓ Password reset' }),
                     el('p', { text: 'Sign in with your new password.' }),
                     el('button', { type: 'button', text: 'Done', onclick: function () { clear(authPanel); } })])); }
-                  else step.appendChild(el('p', { class: 'error-text', text: d2.error || 'Reset failed.' }));
+                  else { var oldErr = step.querySelector('.auth-err'); if (oldErr) oldErr.remove();
+                    step.appendChild(el('p', { class: 'error-text auth-err', text: d2.error || 'Reset failed.' })); }
                 });
               } }));
             });
