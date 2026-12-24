@@ -390,11 +390,13 @@ function renderAuth() {
               clear(step);
               if (!d.found) { step.appendChild(el('p', { text: 'No account found for that username or email.' })); return; }
               if (!d.question) { step.appendChild(el('p', { text: 'No security question set — contact Skyler to reset.' })); return; }
-              var ans = el('input', { type: 'text', placeholder: d.question });
+              var ans = el('input', { type: 'text', placeholder: 'Answer' });
               var pw = el('input', { type: 'password', placeholder: 'New password (8+ characters)' });
+              var pw2 = el('input', { type: 'password', placeholder: 'Confirm new password' });
               step.appendChild(el('p', { text: d.question }));
-              step.appendChild(ans); step.appendChild(pw);
+              step.appendChild(ans); step.appendChild(pw); step.appendChild(pw2);
               step.appendChild(el('button', { type: 'button', text: 'Reset password', onclick: function () {
+                if (pw.value !== pw2.value) { showMessage('Passwords do not match.', 'error'); return; }
                 pubCall({ action: 'reset-with-answer', username: un.value.trim(), answer: ans.value, password: pw.value })
                   .then(function (d2) { showMessage(d2.ok ? 'Password reset — sign in with your new password.' : (d2.error || 'Reset failed.'), d2.ok ? 'ok' : 'error'); if (d2.ok) clear(authPanel); });
               } }));
