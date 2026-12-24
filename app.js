@@ -2190,11 +2190,13 @@ function drawEditWeek(main, d) {
       }).catch(function (e) { showMessage('Apply defaults failed: ' + errText(e), 'error'); });
     } }, ['Apply defaults (fill blanks only)'])
   ]));
-  main.appendChild(gridWrap);
+  var editLayout = el('div', { class: 'edit-layout' });
+  editLayout.appendChild(gridWrap);
+  main.appendChild(editLayout);
   drawGrid();
 
   // Coverage note editing per absent person (+ anyone with a coverage row)
-  var covCard = el('section', { class: 'card' });
+  var covCard = el('section', { class: 'card edit-side' });
   covCard.appendChild(el('h3', { text: 'Absence Coverage Notes' }));
   var derived = derivedAbsences(d);
   var covByPerson = {};
@@ -2231,7 +2233,7 @@ function drawEditWeek(main, d) {
         } }, ['Save'])])
     ]));
   });
-  main.appendChild(covCard);
+  editLayout.appendChild(covCard);
 
   // Manual absence rows
   var manualCard = el('section', { class: 'card' });
