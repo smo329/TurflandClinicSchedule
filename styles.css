@@ -547,3 +547,7 @@ tr.cov-both td{background:#fef9c3}
 html[data-theme="dark"] tr.cov-covered-row td{background:#1e3a5f}
 html[data-theme="dark"] tr.cov-coverer-row td{background:#1c3a26}
 html[data-theme="dark"] tr.cov-both td{background:#4a3f14}
+.block-row{display:grid;grid-template-columns:250px auto auto auto auto auto;align-items:center;gap:8px;justify-content:start}
+.block-row-label{white-space:nowrap}
+.block-gap-warning{font-weight:700;margin:4px 0}
+@media (max-width:900px){.block-row{grid-template-columns:1fr auto auto;flex-wrap:wrap}}

@@ -2658,16 +2658,28 @@ function drawRotationsEditor(main, blocks) {
     listCard.appendChild(el('div', { class: 'toolbar' }, [
       el('label', { text: 'Fiscal year ' }), fySel]));
   }
-  blocks.filter(function (b) { return fyOf(b.start_date) === state.rotBlocksFY; })
-  .slice().sort(function (a, b) {
-    return a.start_date < b.start_date ? -1 : 1;
-  }).forEach(function (b) {
+  var fyBlocks = blocks.filter(function (b) { return fyOf(b.start_date) === state.rotBlocksFY; })
+    .slice().sort(function (a, b) { return a.start_date < b.start_date ? -1 : 1; });
+  fyBlocks.forEach(function (b, idx) {
+    if (idx > 0) {
+      var prev = fyBlocks[idx - 1];
+      var expected = addDaysISO(prev.end_date, 1);
+      if (b.start_date > expected) {
+        listCard.appendChild(el('p', { class: 'error-text block-gap-warning',
+          text: '⚠ Missing date range: ' + fmtDate(expected) + ' – ' + fmtDate(addDaysISO(b.start_date, -1)) +
+            ' (between ' + (prev.label || 'previous block') + ' and ' + (b.label || 'this block') + ')' }));
+      } else if (b.start_date <= prev.end_date) {
+        listCard.appendChild(el('p', { class: 'error-text block-gap-warning',
+          text: '⚠ Overlapping date range: ' + (b.label || 'This block') + ' starts ' + fmtDate(b.start_date) +
+            ' before ' + (prev.label || 'previous block') + ' ends ' + fmtDate(prev.end_date) }));
+      }
+    }
     var startIn = el('input', { type: 'date', value: b.start_date,
       'aria-label': (b.label || 'Block') + ' start' });
     var endIn = el('input', { type: 'date', value: b.end_date,
       'aria-label': (b.label || 'Block') + ' end' });
-    listCard.appendChild(el('div', { class: 'toolbar' }, [
-      el('strong', { text: (b.label || 'Block') + ' · ' + fmtShort(b.start_date) +
+    listCard.appendChild(el('div', { class: 'toolbar block-row' }, [
+      el('strong', { class: 'block-row-label', text: (b.label || 'Block') + ' · ' + fmtShort(b.start_date) +
         ' – ' + fmtShort(b.end_date) }),
       startIn, el('span', { text: '–' }), endIn,
       el('button', { type: 'button', class: 'secondary',
