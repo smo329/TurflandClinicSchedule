@@ -406,3 +406,4 @@ input::selection,textarea::selection{background:#005daa;color:#fff}
 @media (max-width:700px){.shortcut-help-btn{display:none}}
 .auth-area input:-webkit-autofill{-webkit-box-shadow:0 0 0 40px #fff inset;-webkit-text-fill-color:#12212f;caret-color:#12212f}
 .auth-area input:-webkit-autofill::selection{background:#005daa;color:#fff;-webkit-text-fill-color:#fff}
+.modal-box{overflow-y:auto;max-height:85vh}

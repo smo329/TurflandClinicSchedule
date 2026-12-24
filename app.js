@@ -886,7 +886,10 @@ function drawWeek(main, d) {
         '<p><b>O</b> Outages / coverage panel</p>' +
         '<p><b>R</b> Rotations panel</p>' +
         '<p><b>Esc</b> close panel</p></div>';
-      help.addEventListener('click', function () { help.remove(); });
+      help.addEventListener('click', function () { help.remove(); document.body.style.overflow = ''; });
+      document.body.style.overflow = 'hidden';
+      help.tabIndex = -1;
+      setTimeout(function () { var box = help.querySelector('.modal-box'); if (box) { box.tabIndex = -1; box.focus(); } }, 0);
       document.body.appendChild(help);
     } });
   main.appendChild(helpBtn);
@@ -946,7 +949,7 @@ function coverageSelect(currentText, ariaLabel) {
 }
 function absencesPanel(d) {
   var card = el('section', { class: 'card' });
-  card.appendChild(el('h2', { text: 'Absences & Coverage' }));
+  card.appendChild(el('h2', { text: 'Outages & Coverage' }));
   var covByPerson = {};
   d.coverageNotes.forEach(function (c) { covByPerson[c.person_id] = c; });
   var derived = derivedAbsences(d);
