@@ -181,8 +181,8 @@ Deno.serve(async (req: Request) => {
     return fail("Password must be at least 8 characters.", 400);
   }
   if ((action === "create" || action === "set-role") && role &&
-      role !== "admin" && role !== "editor") {
-    return fail('Role must be "admin" or "editor".', 400);
+      role !== "admin" && role !== "editor" && role !== "viewer") {
+    return fail('Role must be viewer, editor, or admin.', 400);
   }
 
   async function findProfile(name: string) {
@@ -246,7 +246,7 @@ Deno.serve(async (req: Request) => {
           );
         }
 
-        const newRole = role === "admin" ? "admin" : "editor";
+        const newRole = role === "admin" ? "admin" : role === "editor" ? "editor" : "viewer";
         const { data: profile, error: profileError } = await admin
           .from("profiles")
           .insert({
@@ -323,8 +323,8 @@ Deno.serve(async (req: Request) => {
       }
 
       case "set-role": {
-        if (role !== "admin" && role !== "editor") {
-          return fail('Role must be "admin" or "editor".', 400);
+        if (role !== "admin" && role !== "editor" && role !== "viewer") {
+          return fail('Role must be viewer, editor, or admin.', 400);
         }
         const { profile, error } = await findProfile(username);
         if (error) return fail(`Could not look up user: ${error.message}`, 500);

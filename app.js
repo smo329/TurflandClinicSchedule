@@ -98,7 +98,8 @@ var TEAMS = ['Pink', 'Green', 'Red', 'Blue', 'Purple'];
 var TYPES = ['Resident', 'Faculty', 'APP', 'Social Work', 'PharmD', 'Other'];
 var OUTAGES_FALLBACK = 'https://bit.ly/dfcmCoverageFY27';
 
-function isEditor() { return !!(state.profile && state.profile.active); }
+function isEditor() { return !!(state.profile && state.profile.active && (state.profile.role === 'editor' || state.profile.role === 'admin')); }
+function isSignedIn() { return !!(state.profile && state.profile.active); }
 function isAdmin() { return isEditor() && state.profile.role === 'admin'; }
 function outagesUrl() { return state.settings.outages_url || OUTAGES_FALLBACK; }
 
@@ -3630,7 +3631,7 @@ function renderAdmin(main) {
   function ok(t) { msg.textContent = t; msg.className = 'small ok-text'; }
   function load() {
     clear(listCard);
-    listCard.appendChild(el('h3', { text: 'Editor accounts' }));
+    listCard.appendChild(el('h3', { text: 'Accounts' }));
     listCard.appendChild(el('p', { class: 'loading', text: 'Loading…' }));
     callManageEditors({ action: 'list-requests' }).then(function (rd) {
       if (rd.requests && rd.requests.length) {
@@ -3646,14 +3647,14 @@ function renderAdmin(main) {
     }).catch(function () {});
     callManageEditors({ action: 'list' }).then(function (data) {
       clear(listCard);
-      listCard.appendChild(el('h3', { text: 'Editor accounts' }));
-      var table = el('table', { 'aria-label': 'Editor accounts' });
+      listCard.appendChild(el('h3', { text: 'Accounts' }));
+      var table = el('table', { 'aria-label': 'Accounts' });
       table.appendChild(el('tr', null, ['Username', 'Display name', 'Role', 'Active', 'Actions'].map(function (h) {
         return el('th', { text: h, scope: 'col' }); })));
       (data.editors || []).forEach(function (ed) {
         var actions = el('td');
         var roleSel = el('select', { 'aria-label': 'Role for ' + ed.username });
-        ['editor', 'admin'].forEach(function (r) { roleSel.appendChild(el('option', { value: r, text: r })); });
+        ['viewer', 'editor', 'admin'].forEach(function (r) { roleSel.appendChild(el('option', { value: r, text: r })); });
         roleSel.value = ed.role;
         roleSel.addEventListener('change', function () {
           callManageEditors({ action: 'set-role', username: ed.username, role: roleSel.value })
@@ -3679,10 +3680,10 @@ function renderAdmin(main) {
       listCard.appendChild(el('div', { class: 'table-wrap' }, [table]));
     }).catch(fail);
   }
-  createCard.appendChild(el('h3', { text: 'Add editor account' }));
+  createCard.appendChild(el('h3', { text: 'Add account' }));
   var u = textField('Username', ''), dn = textField('Display name', ''),
       pw = textField('Password (at least 8 characters)', '', { type: 'password' });
-  var role = selectField('Role', [['editor', 'editor'], ['admin', 'admin']], 'editor');
+  var role = selectField('Role', [['viewer', 'viewer'], ['editor', 'editor'], ['admin', 'admin']], 'viewer');
   createCard.appendChild(el('div', { class: 'field-row' }, [u.wrap, dn.wrap, pw.wrap, role.wrap]));
   createCard.appendChild(el('div', { class: 'toolbar' }, [
     el('button', { type: 'button', text: 'Create account', onclick: function () {
@@ -3916,7 +3917,7 @@ function renderView() {
     case 'admin': if (isAdmin()) renderAdmin(main); else state.view = 'week', renderWeek(main); break;
     case 'template': if (isEditor()) renderTemplate(main); else state.view = 'week', renderWeek(main); break;
     case 'inpatient': if (isEditor()) renderInpatient(main); else state.view = 'week', renderWeek(main); break;
-    case 'account': if (isEditor()) renderAccount(main); else state.view = 'week', renderWeek(main); break;
+    case 'account': if (isSignedIn()) renderAccount(main); else state.view = 'week', renderWeek(main); break;
     default: renderWeek(main);
   }
 }
