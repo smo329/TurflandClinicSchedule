@@ -524,3 +524,6 @@ html[data-theme="dark"] .day-today{background:#3a3414}
   body.print-landscape .ls-title{font-size:18pt;font-weight:800;color:#000}
   body.print-landscape .ls-subtitle{font-size:11pt;color:#333}
 }
+@media print{
+  .shortcut-help-btn{display:none!important}
+}
