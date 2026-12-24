@@ -2772,30 +2772,70 @@ function renderTemplate(main) {
     function drawStampPeople() {
       clear(peopleBox);
       peopleBox.appendChild(el('p', { class: 'small muted',
-        text: 'Select the people this stamp will modify (required):' }));
-      var list = el('div', { class: 'stamp-people-list' });
-      state.people.filter(function (pp) {
-        return pp.active !== false && (!typeSel.value || pp.type === typeSel.value);
-      }).slice().sort(function (a, b) { return a.display_name.localeCompare(b.display_name); })
-      .forEach(function (pp) {
-        var cb = el('input', { type: 'checkbox' });
-        cb.checked = !!stampPeople[pp.id];
-        cb.addEventListener('change', function () {
-          if (cb.checked) stampPeople[pp.id] = true; else delete stampPeople[pp.id];
+        text: 'Add the people this stamp will modify (required). Only selected people show in the template grid below:' }));
+      var addInput = el('input', { type: 'search', placeholder: 'Type or pick a name to add…',
+        autocomplete: 'off', class: 'person-combo-input', 'aria-label': 'Add person to stamp' });
+      var addList = el('div', { class: 'person-combo-list', role: 'listbox' });
+      addList.style.display = 'none';
+      function drawAdd() {
+        clear(addList);
+        var q = addInput.value.trim().toLowerCase();
+        state.people.filter(function (pp) {
+          return pp.active !== false && !stampPeople[pp.id] &&
+            (!typeSel.value || pp.type === typeSel.value) &&
+            (!q || (pp.display_name + ' ' + (pp.type || '')).toLowerCase().indexOf(q) !== -1);
+        }).slice().sort(function (a, b) { return a.display_name.localeCompare(b.display_name); })
+        .forEach(function (pp) {
+          var item = el('div', { class: 'person-combo-item', role: 'option',
+            text: pp.display_name + (pp.type ? ' · ' + pp.type : '') });
+          item.addEventListener('mousedown', function (e) {
+            e.preventDefault();
+            stampPeople[pp.id] = true;
+            drawStampPeople();
+            if (window.__applyTemplateFilter) window.__applyTemplateFilter();
+          });
+          addList.appendChild(item);
         });
-        list.appendChild(el('label', { class: 'stamp-person' }, [cb, ' ' + pp.display_name +
-          (pp.type ? ' (' + pp.type + ')' : '')]));
+        addList.style.display = addList.children.length ? 'block' : 'none';
+      }
+      addInput.addEventListener('focus', drawAdd);
+      addInput.addEventListener('click', drawAdd);
+      addInput.addEventListener('input', drawAdd);
+      addInput.addEventListener('blur', function () {
+        setTimeout(function () { addList.style.display = 'none'; }, 150);
       });
-      peopleBox.appendChild(list);
-      var allBtn = el('button', { type: 'button', class: 'secondary small-btn', text: 'Select all shown',
+      peopleBox.appendChild(el('label', { class: 'person-combo' }, [addInput, addList]));
+      var chips = el('div', { class: 'coverage-chips stamp-chips' });
+      Object.keys(stampPeople).forEach(function (id) {
+        var pp = state.peopleById[id];
+        if (!pp) return;
+        var chip = el('span', { class: 'coverage-chip', text: pp.display_name +
+          (pp.type ? ' (' + pp.type + ')' : '') + ' ' });
+        chip.appendChild(el('button', { type: 'button', class: 'chip-x', text: '×',
+          'aria-label': 'Remove ' + pp.display_name, onclick: function () {
+            delete stampPeople[id];
+            drawStampPeople();
+            if (window.__applyTemplateFilter) window.__applyTemplateFilter();
+          } }));
+        chips.appendChild(chip);
+      });
+      if (!Object.keys(stampPeople).length) {
+        chips.appendChild(el('span', { class: 'muted small', text: 'No one selected yet.' }));
+      }
+      peopleBox.appendChild(chips);
+      var allBtn = el('button', { type: 'button', class: 'secondary small-btn', text: 'Add all shown type',
         onclick: function () {
           state.people.forEach(function (pp) {
             if (pp.active !== false && (!typeSel.value || pp.type === typeSel.value)) stampPeople[pp.id] = true;
           });
           drawStampPeople();
+          if (window.__applyTemplateFilter) window.__applyTemplateFilter();
         } });
       var noneBtn = el('button', { type: 'button', class: 'secondary small-btn', text: 'Clear selection',
-        onclick: function () { stampPeople = {}; drawStampPeople(); } });
+        onclick: function () {
+          stampPeople = {}; drawStampPeople();
+          if (window.__applyTemplateFilter) window.__applyTemplateFilter();
+        } });
       peopleBox.appendChild(el('div', { class: 'toolbar' }, [allBtn, noneBtn]));
     }
     typeSel.addEventListener('change', drawStampPeople);
@@ -3170,7 +3210,7 @@ function renderTemplate(main) {
         var gtd = el('td', { class: person.team ? 'team-bg-' + person.team : '', text: group }); gtd.colSpan = 11;
         gr.appendChild(gtd); table.appendChild(gr);
       }
-      var tr = el('tr', { 'data-type': person.type }, [el('td', { text: person.display_name })]);
+      var tr = el('tr', { 'data-type': person.type, 'data-person': person.id }, [el('td', { text: person.display_name })]);
       for (var wd = 1; wd <= 5; wd++) (function (wd) {
         ['AM', 'PM'].forEach(function (half) {
           var td = el('td');
@@ -3266,11 +3306,20 @@ function renderTemplate(main) {
       } else {
         rotCard.style.display = 'none';
       }
+      var anySelected = Object.keys(stampPeople).length > 0;
       table.querySelectorAll('tr[data-type]').forEach(function (r) {
-        r.style.display = (!t || r.getAttribute('data-type') === t) ? '' : 'none';
+        if (r.classList.contains('group-row')) {
+          r.style.display = anySelected ? 'none' :
+            ((!t || r.getAttribute('data-type') === t) ? '' : 'none');
+        } else {
+          r.style.display = anySelected
+            ? (stampPeople[r.getAttribute('data-person')] ? '' : 'none')
+            : ((!t || r.getAttribute('data-type') === t) ? '' : 'none');
+        }
       });
     }
     typeSel.addEventListener('change', applyTypeFilter);
+    window.__applyTemplateFilter = applyTypeFilter;
     applyTypeFilter();
     main.appendChild(gridFilter(table));
     main.appendChild(el('div', { class: 'edit-grid-wrap' }, [table]));
