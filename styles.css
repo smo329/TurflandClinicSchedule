@@ -644,3 +644,16 @@ html[data-theme="dark"] .absence-entry.missing-note{background:#3d2426}
 .auth-panel{order:6;width:100%}
 .auth-panel-box{display:flex;flex-direction:column;gap:8px;background:var(--surface,#fff);color:#12212f;border-radius:12px;padding:12px;margin-top:8px;max-width:340px}
 .auth-panel-box input{width:100%;box-sizing:border-box}
+@media (min-width:701px){
+  .site-header{overflow:visible}
+  .auth-area{position:absolute;right:18px;top:18px;z-index:400}
+  .auth-area.auth-open .auth-form{background:rgba(0,0,0,.18);border-radius:14px;padding:12px;backdrop-filter:blur(2px)}
+  .auth-panel-box{position:relative;z-index:401;box-shadow:0 12px 32px rgba(0,0,0,.35)}
+}
+@media (min-width:701px){
+  .site-header{overflow:visible}
+  .auth-area{position:absolute!important;right:18px!important;left:auto!important;top:14px!important;z-index:400;width:360px;max-width:38vw}
+  .auth-area .auth-form{width:100%;box-sizing:border-box;background:rgba(0,0,0,.22);border-radius:14px;padding:12px}
+  .auth-area .auth-field{flex:1}
+  .auth-panel-box{max-width:none;box-shadow:0 12px 32px rgba(0,0,0,.35)}
+}
