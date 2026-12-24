@@ -618,3 +618,10 @@ html[data-theme="dark"] .absence-entry.missing-note{background:#3d2426}
   body.print-portrait .print-portrait-table{width:100%!important;table-layout:fixed}
   body.print-portrait .print-portrait-wrap{width:100%;box-sizing:border-box;padding:0 2px}
 }
+@media print{
+  body.print-portrait .print-portrait-wrap{padding:0 6px 0 12px!important;box-sizing:border-box}
+  body.print-portrait .print-portrait-table td{overflow:visible!important}
+  body.print-portrait .print-portrait-table tr{break-inside:avoid}
+  body.print-portrait .print-portrait-table .pt-team{width:22px!important;line-height:18px!important}
+  body.print-portrait .print-portrait-table .pt-cell .pt-names{padding-left:28px!important;padding-right:6px!important}
+}
