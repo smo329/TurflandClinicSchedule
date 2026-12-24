@@ -532,3 +532,9 @@ html[data-theme="dark"] .day-today{background:#3a3414}
   body.print-portrait .print-portrait-table .pt-cell .pt-names{display:block;padding-left:21px!important;padding-right:5px!important}
   body.print-portrait .print-portrait-table td{overflow:hidden}
 }
+@media (min-width:701px){
+  .site-header .header-inner{display:flex;flex-direction:column;align-items:center;position:relative}
+  .site-logo{margin:0 auto}
+  .main-nav{justify-content:center}
+  .site-header .auth-area{position:absolute;right:18px;top:18px}
+}
