@@ -840,7 +840,7 @@ function drawWeek(main, d) {
   var lt = el('div', { class: 'print-landscape-sheet', 'aria-hidden': 'true' });
   lt.appendChild(el('div', { class: 'ls-header' }, [
     el('div', { class: 'ls-title', text: 'Turfland Clinic Schedule' }),
-    el('div', { class: 'ls-subtitle', text: 'UKHC Family Medicine · Week of ' + fmtDate(weekStart) })
+    el('div', { class: 'ls-subtitle', text: 'UKHC Family Medicine · Week of ' + fmtDate(d.weekStart) })
   ]));
   lt.appendChild(el('div', { class: 'pl-weekof', text: 'Week of ' + fmtDate(d.weekStart) }));
   var ltable = el('table', { class: 'pl-table' });
