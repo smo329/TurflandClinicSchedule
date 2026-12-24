@@ -824,12 +824,21 @@ function drawWeek(main, d) {
       for (var di3 = 0; di3 < 5; di3++) {
         var h = halves[di3 + '|' + half];
         var list = h[sec[1]].slice().sort(function (x, y) { return sortPeople(x.sort, y.sort); });
-        var text = list.map(function (x) {
-          return sec[0] === 'Specialty' && x.tag ? x.name + ' — ' + x.tag : x.name;
-        }).join('\n') || 'None';
         var td = el('td', { class: 'pt-cell' });
         td.appendChild(el('span', { class: 'pt-label', text: sec[0] }));
-        td.appendChild(el('span', { class: 'pt-names', text: text }));
+        var secNames = el('span', { class: 'pt-names' });
+        if (!list.length) secNames.textContent = 'None';
+        list.forEach(function (x, xi) {
+          if (xi) secNames.appendChild(document.createTextNode('\n'));
+          var person = state.people.filter(function (pp) {
+            return x.name === pp.display_name || x.name.indexOf(pp.display_name + ' (') === 0;
+          })[0];
+          secNames.appendChild(el('span', { class: 'pt-person',
+            'data-tag': person ? person.type : (x.tag || ''),
+            'data-day': String(di3), 'data-name': x.name,
+            text: sec[0] === 'Specialty' && x.tag ? x.name + ' — ' + x.tag : x.name }));
+        });
+        td.appendChild(secNames);
         tr.appendChild(td);
       }
       pt.appendChild(tr);
