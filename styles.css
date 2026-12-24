@@ -605,3 +605,8 @@ html[data-theme="dark"] .absence-entry.missing-note{background:#3d2426}
 }
 .auth-area input{user-select:text!important;-webkit-user-select:text!important}
 .auth-area input::selection{background:#005daa!important;color:#fff!important;-webkit-text-fill-color:#fff!important}
+@media print{
+  body.print-portrait .print-portrait-table .pt-cell{position:relative;padding-left:0!important}
+  body.print-portrait .print-portrait-table .pt-team{width:18px!important;left:0}
+  body.print-portrait .print-portrait-table .pt-cell .pt-names{padding-left:24px!important;padding-right:6px!important}
+}
