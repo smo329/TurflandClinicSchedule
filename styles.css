@@ -499,3 +499,11 @@ html[data-theme="dark"] .day-today{background:#3a3414}
 .theme-picker-row{display:flex;flex-wrap:wrap;gap:6px}
 @media (min-width:701px){.theme-picker-btn{display:none}}
 @media (max-width:700px){.auth-field span{display:none}}
+.auth-area.auth-open .auth-toggle{display:none}
+.auth-area .auth-form{align-items:flex-end}
+@media (max-width:700px){
+  .auth-field span{display:block}
+  .auth-area .auth-form input{flex:1 1 0}
+  .auth-close{flex:none;padding:6px 10px}
+  .theme-picker-btn{margin-left:auto}
+}
