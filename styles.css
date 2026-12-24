@@ -579,3 +579,5 @@ html[data-theme="dark"] tr.cov-both td{background:#4a3f14}
 .absence-entry.missing-note{border:2px solid #c0392b;background:#fdf0ef}
 .absence-entry.missing-note .absence-person label{color:#c0392b}
 html[data-theme="dark"] .absence-entry.missing-note{background:#3d2426}
+.app-main>h2{text-align:center}
+.week-toolbar{justify-content:center}
