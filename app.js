@@ -322,9 +322,11 @@ function renderAuth() {
     area.appendChild(el('span', { text: 'Signed in — no active editor profile.' }));
     area.appendChild(el('button', { class: 'secondary', type: 'button', onclick: signOut }, ['Sign out']));
   } else {
-    var userInput = el('input', { type: 'text', placeholder: 'Username or backup email', 'aria-label': 'Username or backup email', autocomplete: 'username', required: true });
+    var userInput = el('input', { type: 'text', placeholder: 'Username / email', 'aria-label': 'Username or backup email', autocomplete: 'username', required: true });
     var passInput = el('input', { type: 'password', placeholder: 'Password', 'aria-label': 'Password', autocomplete: 'current-password', required: true });
-    var form = el('form', { 'aria-label': 'Editor sign in' }, [userInput, passInput,
+    var form = el('form', { 'aria-label': 'Editor sign in' }, [
+      el('label', { class: 'auth-label', text: 'Username' }), userInput,
+      el('label', { class: 'auth-label', text: 'Password' }), passInput,
       el('button', { type: 'submit' }, ['Sign in'])]);
     form.addEventListener('submit', function (ev) {
       ev.preventDefault();
