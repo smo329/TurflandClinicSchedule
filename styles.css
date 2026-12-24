@@ -518,3 +518,9 @@ html[data-theme="dark"] .day-today{background:#3a3414}
   .main-nav .nav-menu-wrap .nav-menu{position:fixed;top:150px;left:12px;right:12px;bottom:auto;z-index:220;max-height:70vh;overflow-y:auto}
 }
 .tools-menu.open{display:block;z-index:300;max-height:75vh;overflow-y:auto}
+@media print{
+  body.print-portrait .site-header{display:none!important}
+  body.print-portrait .pt-header{display:block!important;text-align:center}
+  body.print-portrait .pt-title{font-size:16pt;font-weight:800;color:#000}
+  body.print-portrait .pt-subtitle{font-size:10pt;color:#333}
+}
