@@ -847,7 +847,7 @@ function drawWeek(main, d) {
   pt.appendChild(inRow);
   (function () {
     var seenDay = {};
-    ptWrap.querySelectorAll('.pt-person').forEach(function (sp) {
+    pt.querySelectorAll('.pt-person').forEach(function (sp) {
       var tag = sp.getAttribute('data-tag');
       if (tag !== 'Faculty' && tag !== 'APP') return;
       var key = sp.getAttribute('data-day') + '|' + sp.getAttribute('data-name');
