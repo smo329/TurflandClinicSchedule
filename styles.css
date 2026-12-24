@@ -625,3 +625,7 @@ html[data-theme="dark"] .absence-entry.missing-note{background:#3d2426}
   body.print-portrait .print-portrait-table .pt-team{width:22px!important;line-height:18px!important}
   body.print-portrait .print-portrait-table .pt-cell .pt-names{padding-left:28px!important;padding-right:6px!important}
 }
+@media print{
+  body.print-portrait .print-portrait-table .pt-team{left:4px!important;width:20px!important;padding:0 2px!important;box-sizing:border-box}
+  body.print-portrait .print-portrait-table .pt-cell .pt-names{padding-left:32px!important;padding-right:8px!important}
+}
