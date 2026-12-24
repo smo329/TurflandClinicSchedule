@@ -2767,7 +2767,54 @@ function renderTemplate(main) {
     typeSel.value = state.templateType || '';
     typeSel.addEventListener('change', function () { state.templateType = typeSel.value; });
     var stampMsg = el('p', { class: 'small', 'aria-live': 'polite' });
+    var stampPeople = {};
+    var peopleBox = el('div', { class: 'stamp-people' });
+    function drawStampPeople() {
+      clear(peopleBox);
+      peopleBox.appendChild(el('p', { class: 'small muted',
+        text: 'Select the people this stamp will modify (required):' }));
+      var list = el('div', { class: 'stamp-people-list' });
+      state.people.filter(function (pp) {
+        return pp.active !== false && (!typeSel.value || pp.type === typeSel.value);
+      }).slice().sort(function (a, b) { return a.display_name.localeCompare(b.display_name); })
+      .forEach(function (pp) {
+        var cb = el('input', { type: 'checkbox' });
+        cb.checked = !!stampPeople[pp.id];
+        cb.addEventListener('change', function () {
+          if (cb.checked) stampPeople[pp.id] = true; else delete stampPeople[pp.id];
+        });
+        list.appendChild(el('label', { class: 'stamp-person' }, [cb, ' ' + pp.display_name +
+          (pp.type ? ' (' + pp.type + ')' : '')]));
+      });
+      peopleBox.appendChild(list);
+      var allBtn = el('button', { type: 'button', class: 'secondary small-btn', text: 'Select all shown',
+        onclick: function () {
+          state.people.forEach(function (pp) {
+            if (pp.active !== false && (!typeSel.value || pp.type === typeSel.value)) stampPeople[pp.id] = true;
+          });
+          drawStampPeople();
+        } });
+      var noneBtn = el('button', { type: 'button', class: 'secondary small-btn', text: 'Clear selection',
+        onclick: function () { stampPeople = {}; drawStampPeople(); } });
+      peopleBox.appendChild(el('div', { class: 'toolbar' }, [allBtn, noneBtn]));
+    }
+    typeSel.addEventListener('change', drawStampPeople);
     var stampBtn = el('button', { type: 'button', text: 'Stamp template', onclick: function () {
+      var selectedIds = Object.keys(stampPeople);
+      if (!selectedIds.length) {
+        stampMsg.textContent = 'Select at least one person to stamp.';
+        window.alert('Select the people this stamp will modify first.');
+        return;
+      }
+      var noEdits = selectedIds.filter(function (id) {
+        return !Object.keys(patterns).some(function (k) { return k.split('|')[0] === id; });
+      });
+      if (noEdits.length && !window.confirm('No template edits were made for: ' +
+          noEdits.map(function (id) { return personName(id); }).join(', ') +
+          '. They have no template cells, so nothing will change for them. Continue anyway?')) {
+        stampMsg.textContent = 'Stamp cancelled — add template cells for those people first.';
+        return;
+      }
       var start = mondayOfISO(fromWeek.value), end = mondayOfISO(toWeek.value);
       if (!fromWeek.value || !toWeek.value || end < start) {
         stampMsg.textContent = 'Check the date range.'; return;
@@ -2788,6 +2835,7 @@ function renderTemplate(main) {
               var person = state.peopleById[parts[0]];
               if (!person || person.active === false) return;
               if (typeSel.value && person.type !== typeSel.value) return;
+              if (!stampPeople[parts[0]]) return;
               var date = addDaysISO(wk, Number(parts[1]) - 1);
               var weekOfMonth = Math.ceil(Number(date.slice(8, 10)) / 7);
               var group = parts[3] || 'all';
@@ -2818,7 +2866,8 @@ function renderTemplate(main) {
             return null;
           }
           if (!window.confirm('Stamp ' + jobs.length + ' cell(s) across ' + weeks.length +
-              ' week(s)? Mode: ' + mode.options[mode.selectedIndex].text + '.')) {
+              ' week(s) for: ' + selectedIds.map(function (id) { return personName(id); }).join(', ') +
+              '? Mode: ' + mode.options[mode.selectedIndex].text + '.')) {
             stampBtn.disabled = false; stampMsg.textContent = ''; return null;
           }
           stampMsg.textContent = 'Stamping ' + jobs.length + ' cells…';
@@ -2847,6 +2896,8 @@ function renderTemplate(main) {
       el('div', { class: 'field' }, [el('label', { text: 'Mode' }), mode]),
       el('div', { class: 'field' }, [el('label', { text: 'Provider type' }), typeSel])
     ]));
+    drawStampPeople();
+    stampCard.appendChild(peopleBox);
     stampCard.appendChild(el('div', { class: 'toolbar' }, [stampBtn]));
     stampCard.appendChild(stampMsg);
     main.appendChild(stampCard);
