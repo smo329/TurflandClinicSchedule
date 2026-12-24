@@ -3845,6 +3845,18 @@ function renderAccount(main) {
     acctMsg(swipeToggle.checked ? '✓ Swipe to change week is off on this device.' : '✓ Swipe to change week is on.', true);
   });
   card.appendChild(el('label', { class: 'toolbar mobile-only' }, [swipeToggle, ' Disable swipe left/right to change week (this device)']));
+  card.appendChild(el('h3', { text: 'Password recovery question' }));
+  card.appendChild(el('p', { class: 'muted small', text: 'Set a question only you can answer. Forgot-password uses it — no email needed.' }));
+  (function () {
+    var q = el('input', { type: 'text', placeholder: 'e.g. First pet name?' });
+    var a = el('input', { type: 'text', placeholder: 'Answer' });
+    var btn = el('button', { type: 'button', text: 'Save question', onclick: function () {
+      callManageEditors({ action: 'set-security', question: q.value.trim(), answer: a.value })
+        .then(function () { showMessage('Recovery question saved.', 'ok'); })
+        .catch(function (e) { showMessage(e.message, 'error'); });
+    } });
+    card.appendChild(el('div', { class: 'field-row' }, [q, a, btn]));
+  })();
   card.appendChild(el('h3', { text: 'Color scheme' }));
   var themeRow = el('div', { class: 'toolbar theme-row' });
   THEMES.forEach(function (t) {
