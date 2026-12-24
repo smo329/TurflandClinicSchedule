@@ -3492,29 +3492,19 @@ function init() {
 }
 document.addEventListener('DOMContentLoaded', init);
 
-})();
-
-window.addEventListener('beforeinstallprompt', function (e) {
-  e.preventDefault();
-  window.__installPrompt = e;
-});
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js').catch(function () {});
-}
-
-
 
 // Arrow keys change week on Week / Edit Week views
 window.addEventListener('keydown', function (e) {
   var tag0 = (e.target && e.target.tagName) || '';
-  if (state.view === 'week' && !/INPUT|TEXTAREA|SELECT/.test(tag0) && !e.metaKey && !e.ctrlKey && !e.altKey) {
+  if (state.view === 'week' && !/INPUT|TEXTAREA|SELECT/.test(tag0) && !(e.target && e.target.isContentEditable) && !document.querySelector('.modal-overlay') && !e.metaKey && !e.ctrlKey && !e.altKey) {
     if (e.key.toLowerCase() === 'o') { var b = document.querySelector('.outages-side:not(.rotations-side)'); if (b) b.click(); return; }
     if (e.key.toLowerCase() === 'r') { var b2 = document.querySelector('.rotations-side'); if (b2) b2.click(); return; }
     if (e.key === 'Escape') { document.querySelectorAll('.side-drawer.open').forEach(function (d) { d.classList.remove('open'); }); return; }
   }
   if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
   var tag = (e.target && e.target.tagName) || '';
-  if (/INPUT|TEXTAREA|SELECT/.test(tag) || e.target.isContentEditable) return;
+  if (/INPUT|TEXTAREA|SELECT/.test(tag) || (e.target && e.target.isContentEditable)) return;
+  if (document.querySelector('.modal-overlay')) return;
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   var delta = e.key === 'ArrowRight' ? 7 : -7;
   if (state.view === 'week') {
@@ -3525,3 +3515,13 @@ window.addEventListener('keydown', function (e) {
     storeWeek('turfland-edit-week', state.editWeekStart); renderView();
   }
 }, true);
+
+})();
+
+window.addEventListener('beforeinstallprompt', function (e) {
+  e.preventDefault();
+  window.__installPrompt = e;
+});
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(function () {});
+}
