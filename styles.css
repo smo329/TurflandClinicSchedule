@@ -429,3 +429,7 @@ input::selection,textarea::selection{background:#005daa;color:#fff}
   #site-title{font-size:1.45rem}
   .logo-lockup .subtitle{display:block;font-size:.6rem}
 }
+.logo-lockup{display:inline-block;min-width:0}
+.logo-pulse{height:26px;margin:0 0 2px}
+.logo-img{height:92px;width:auto;display:block}
+@media (max-width:700px){.logo-img{height:64px;margin:0 auto}}
