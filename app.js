@@ -1101,8 +1101,16 @@ function renderProvider(main) {
   clear(main);
   var card = el('section', { class: 'card' });
   card.appendChild(el('h2', { text: 'Provider Search' }));
-  var search = el('input', { type: 'search', placeholder: 'Search name…', 'aria-label': 'Search people by name' });
   var sel = personSelect('provider-person', true);
+  sel.style.display = 'none';
+  var search = el('input', { type: 'search', placeholder: 'Type or pick a name…',
+    'aria-label': 'Search people by name', list: 'provider-person-list', autocomplete: 'off' });
+  var personList = el('datalist', { id: 'provider-person-list' });
+  state.people.filter(function (p) { return p.active !== false; })
+    .slice().sort(function (a, b) { return a.display_name.localeCompare(b.display_name); })
+    .forEach(function (p) {
+      personList.appendChild(el('option', { value: p.display_name + (p.type ? ' · ' + p.type : '') }));
+    });
   var statusSel = el('select', { 'aria-label': 'Filter by status' });
   statusSel.appendChild(el('option', { value: '', text: 'All statuses' }));
   state.statuses.filter(function (s) { return s.active !== false; }).forEach(function (s) {
@@ -1187,12 +1195,13 @@ function renderProvider(main) {
   }
   search.addEventListener('input', function () {
     var q = search.value.trim().toLowerCase();
-    Array.prototype.forEach.call(sel.options, function (opt) {
-      if (!opt.value) return;
-      opt.hidden = q && opt.textContent.toLowerCase().indexOf(q) === -1;
-    });
-    var firstVisible = Array.prototype.filter.call(sel.options, function (o) { return o.value && !o.hidden; })[0];
-    if (q && firstVisible) { sel.value = firstVisible.value; loadPerson(); }
+    var match = Array.prototype.filter.call(sel.options, function (o) {
+      return o.value && o.textContent.toLowerCase() === q;
+    })[0] || Array.prototype.filter.call(sel.options, function (o) {
+      return o.value && q && o.textContent.toLowerCase().indexOf(q) === 0;
+    })[0];
+    if (match && sel.value !== match.value) { sel.value = match.value; loadPerson(); }
+    if (!q && sel.value) { sel.value = ''; loadPerson(); }
   });
   sel.addEventListener('change', loadPerson);
   statusSel.addEventListener('change', drawResults);
@@ -1200,8 +1209,7 @@ function renderProvider(main) {
   fySel.addEventListener('change', function () { fillMonths(); drawResults(); });
 
   card.appendChild(el('div', { class: 'toolbar' }, [
-    el('label', null, ['Search ', search]),
-    el('label', null, ['Person ', sel]),
+    el('label', null, ['Person ', search, personList, sel]),
     el('label', null, ['Status ', statusSel]),
     el('label', null, ['Fiscal year ', fySel]),
     el('label', null, ['Month ', monthSel])
