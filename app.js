@@ -3711,21 +3711,35 @@ function renderChangeLog(main) {
   var tech = el('input', { type: 'checkbox', 'aria-label': 'Show technical details' });
   card.appendChild(el('label', { class: 'toolbar' }, [tech, ' Show technical details']));
   if (isAdmin()) {
+    function downloadChangeLog(rows, filename) {
+      var csv = 'id,created_at,actor,table_name,record_key,old_value,new_value\n' + rows.map(function (r) {
+        return [r.id, r.created_at, r.actor, r.table_name, r.record_key,
+          JSON.stringify(r.old_value || ''), JSON.stringify(r.new_value || '')]
+          .map(function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }).join(',');
+      }).join('\n');
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    }
     card.appendChild(el('div', { class: 'toolbar' }, [
+      el('button', { type: 'button', class: 'secondary', text: '⬇ Download Change Log', onclick: function () {
+        fetchAllRows(function () { return sb.from('change_log').select('*').order('created_at'); })
+          .then(function (rows) {
+            if (!rows.length) { showMessage('No Change Log records to download.', 'ok'); return; }
+            downloadChangeLog(rows, 'turfland-change-log-' + new Date().toISOString().slice(0, 10) + '.csv');
+            showMessage('Downloaded ' + rows.length + ' Change Log records. Nothing was deleted.', 'ok');
+          }).catch(function (e) { showMessage(errText(e), 'error'); });
+      } }),
       el('button', { type: 'button', class: 'secondary', text: '⬇ Download & prune older than 90 days', onclick: function () {
         var cutoff = new Date(Date.now() - 90 * 86400000).toISOString();
         fetchAllRows(function () { return sb.from('change_log').select('*').lt('created_at', cutoff).order('created_at'); })
           .then(function (rows) {
             if (!rows.length) { showMessage('Nothing older than 90 days to prune.', 'ok'); return; }
-            var csv = 'id,created_at,actor,table_name,record_key,old_value,new_value\n' + rows.map(function (r) {
-              return [r.id, r.created_at, r.actor, r.table_name, r.record_key,
-                JSON.stringify(r.old_value || ''), JSON.stringify(r.new_value || '')]
-                .map(function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }).join(',');
-            }).join('\n');
-            var a = document.createElement('a');
-            a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-            a.download = 'turfland-change-log-before-' + cutoff.slice(0, 10) + '.csv';
-            a.click(); URL.revokeObjectURL(a.href);
+            downloadChangeLog(rows, 'turfland-change-log-before-' + cutoff.slice(0, 10) + '.csv');
             var verify = window.prompt('Downloaded ' + rows.length + ' records. Type the number of records to confirm download before deleting:');
             if (verify !== String(rows.length)) { showMessage('Prune cancelled — records kept.', 'warning'); return; }
             sb.from('change_log').delete().lt('created_at', cutoff).then(function (r) {
