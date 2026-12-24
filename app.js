@@ -268,7 +268,7 @@ function assignmentMap(rows) {
 }
 
 function callManageEditors(body) {
-  return sb.auth.getSession().then(function (r) {
+  return sb.auth.refreshSession().catch(function(){return sb.auth.getSession();}).then(function (r) {
     var token = r.data && r.data.session && r.data.session.access_token;
     return fetch(cfg.SUPABASE_URL + '/functions/v1/manage-editors', {
       method: 'POST',
@@ -472,7 +472,7 @@ function loadProfile() {
   });
 }
 function refreshSession() {
-  return sb.auth.getSession().then(function (r) {
+  return sb.auth.refreshSession().catch(function(){return sb.auth.getSession();}).then(function (r) {
     state.user = (r.data && r.data.session && r.data.session.user) || null;
     return loadProfile();
   }).then(function () { renderAuth(); renderNav(); renderView(); });
