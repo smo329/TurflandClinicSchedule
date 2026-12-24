@@ -669,3 +669,8 @@ html[data-theme="dark"] .absence-entry.missing-note{background:#3d2426}
   .auth-area .auth-field input{width:100%;box-sizing:border-box;min-width:0}
   .auth-links,.auth-panel{grid-column:1/-1}
 }
+@media (max-width:700px){
+  .auth-area{z-index:900!important;position:relative}
+  .auth-area.auth-open{z-index:900!important}
+  .outages-side{z-index:50}
+}
