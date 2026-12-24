@@ -527,3 +527,8 @@ html[data-theme="dark"] .day-today{background:#3a3414}
 @media print{
   .shortcut-help-btn{display:none!important}
 }
+@media print{
+  body.print-portrait .print-portrait-table .pt-team{width:16px;padding:2px 0}
+  body.print-portrait .print-portrait-table .pt-cell .pt-names{display:block;padding-left:21px!important;padding-right:5px!important}
+  body.print-portrait .print-portrait-table td{overflow:hidden}
+}
