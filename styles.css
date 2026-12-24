@@ -441,3 +441,8 @@ input::selection,textarea::selection{background:#005daa;color:#fff}
 .person-combo-list{position:absolute;top:100%;left:52px;z-index:120;background:#fff;color:#12212f;border:1px solid #9db8cf;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.18);max-height:280px;overflow-y:auto;min-width:230px;padding:4px 0}
 .person-combo-item{padding:6px 12px;cursor:pointer;white-space:nowrap}
 .person-combo-item:hover{background:#005daa;color:#fff}
+@media (max-width:700px){
+  .logo-lockup{max-width:100%;overflow:hidden}
+  .logo-img{height:auto;width:min(320px,88vw);max-width:100%}
+  .header-inner{flex-wrap:wrap;justify-content:center}
+}
