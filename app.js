@@ -1090,9 +1090,11 @@ function notesPanel(d) {
 function personSelect(id, includeBlank) {
   var sel = el('select', { id: id, 'aria-label': 'Select a person' });
   if (includeBlank) sel.appendChild(el('option', { value: '', text: '— Select person —' }));
-  state.people.filter(function (p) { return p.active !== false; }).forEach(function (p) {
-    sel.appendChild(el('option', { value: p.id, text: p.display_name + (p.type ? ' · ' + p.type : '') }));
-  });
+  state.people.filter(function (p) { return p.active !== false; })
+    .slice().sort(function (a, b) { return a.display_name.localeCompare(b.display_name); })
+    .forEach(function (p) {
+      sel.appendChild(el('option', { value: p.id, text: p.display_name + (p.type ? ' · ' + p.type : '') }));
+    });
   return sel;
 }
 function renderProvider(main) {
