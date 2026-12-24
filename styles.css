@@ -568,3 +568,8 @@ html[data-theme="dark"] tr.cov-both td{background:#4a3f14}
   .toolbar label{display:flex;flex-direction:column;gap:2px;flex:1;min-width:140px}
   .toolbar input[type="date"]{width:100%;box-sizing:border-box}
 }
+.edit-side{padding:12px 14px}
+.edit-side h3{margin:0 0 8px}
+.edit-side .field-row{gap:6px;margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--border)}
+.edit-side p{margin:2px 0}
+.edit-side .field{gap:2px}
