@@ -3794,7 +3794,8 @@ function renderAccount(main) {
     acctStatus.className = 'acct-status ' + (ok ? 'ok-text' : 'error-text');
     showMessage(text, ok ? 'ok' : 'error');
   }
-  card.appendChild(el('h3', { text: 'Display name' }));
+  card.appendChild(el('h3', { class:'acct-group', text: '👤 Profile' }));
+  card.appendChild(el('h4', { text: 'Display name' }));
   var nameInput = el('input', { type: 'text', value: state.profile.display_name || '',
     placeholder: 'Your name', 'aria-label': 'Display name' });
   card.appendChild(el('div', { class: 'toolbar' }, [nameInput,
@@ -3807,7 +3808,8 @@ function renderAccount(main) {
           acctMsg('✓ Display name saved.', true);
         }).catch(function (e) { acctMsg('Save failed: ' + errText(e), false); });
     } }, ['Save name'])]));
-  card.appendChild(el('h3', { text: 'Username' }));
+  card.appendChild(el('h3', { class:'acct-group', text: '🔑 Sign-in' }));
+  card.appendChild(el('h4', { text: 'Username' }));
   var usernameInput = el('input', { type: 'text', value: state.profile.username,
     'aria-label': 'Username', autocomplete: 'username' });
   card.appendChild(el('div', { class: 'toolbar' }, [usernameInput,
@@ -3820,7 +3822,7 @@ function renderAccount(main) {
         showMessage('Username changed to ' + next + '. Use it next time you sign in.', 'ok');
       }).catch(function (e) { showMessage('Could not change username: ' + errText(e), 'error'); });
     } }, ['Change username'])]));
-  card.appendChild(el('h3', { text: 'Backup email sign-in' }));
+  card.appendChild(el('h4', { text: 'Backup email sign-in' }));
   card.appendChild(el('p', { class: 'small muted',
     text: 'Optional. If set, you can sign in with this email address instead of your username (same password).' }));
   var backupInput = el('input', { type: 'email', value: state.profile.backup_email || '',
@@ -3846,7 +3848,8 @@ function renderAccount(main) {
     acctMsg(swipeToggle.checked ? '✓ Swipe to change week is off on this device.' : '✓ Swipe to change week is on.', true);
   });
   card.appendChild(el('label', { class: 'toolbar mobile-only' }, [swipeToggle, ' Disable swipe left/right to change week (this device)']));
-  card.appendChild(el('h3', { text: 'Password recovery question' }));
+  card.appendChild(el('h3', { class:'acct-group', text: '🛡 Security' }));
+  card.appendChild(el('h4', { text: 'Password recovery question' }));
   card.appendChild(el('p', { class: 'muted small', text: 'Set a question only you can answer. Forgot-password uses it — no email needed.' }));
   (function () {
     var q = el('input', { type: 'text', placeholder: 'e.g. First pet name?' });
@@ -3858,7 +3861,8 @@ function renderAccount(main) {
     } });
     card.appendChild(el('div', { class: 'field-row' }, [q, a, btn]));
   })();
-  card.appendChild(el('h3', { text: 'Color scheme' }));
+  card.appendChild(el('h3', { class:'acct-group', text: '🎨 Appearance' }));
+  card.appendChild(el('h4', { text: 'Color scheme' }));
   var themeRow = el('div', { class: 'toolbar theme-row' });
   THEMES.forEach(function (t) {
     var btn = el('button', { type: 'button',
@@ -3875,7 +3879,7 @@ function renderAccount(main) {
     themeRow.appendChild(btn);
   });
   card.appendChild(themeRow);
-  card.appendChild(el('h3', { text: 'Change password' }));
+  card.appendChild(el('h4', { text: 'Change password' }));
   var pw1 = el('input', { type: 'password', placeholder: 'New password', 'aria-label': 'New password', autocomplete: 'new-password' });
   var pw2 = el('input', { type: 'password', placeholder: 'Confirm new password', 'aria-label': 'Confirm new password', autocomplete: 'new-password' });
   var form = el('form', { 'aria-label': 'Change password' }, [pw1, pw2,
