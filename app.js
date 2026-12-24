@@ -348,7 +348,7 @@ function renderAuth() {
       if (area.classList.contains('auth-open')) userInput.focus();
     } }, ['Sign in']);
     var closeAuth = el('button', { class: 'secondary auth-close', type: 'button', text: '✕',
-      'aria-label': 'Close sign in', onclick: function () { area.classList.remove('auth-open'); } });
+      'aria-label': 'Close sign in', onclick: function () { area.classList.remove('auth-open'); clear(authPanel); } });
     var authPanel = el('div', { class: 'auth-panel' });
     function pubCall(body) {
       return fetch(cfg.SUPABASE_URL + '/functions/v1/manage-editors', { method: 'POST',

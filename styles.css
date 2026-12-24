@@ -661,3 +661,5 @@ html[data-theme="dark"] .absence-entry.missing-note{background:#3d2426}
 .auth-area input{user-select:text!important;-webkit-user-select:text!important}
 .acct-group{border-top:2px solid var(--border,#d8e2ea);padding-top:16px;margin-top:22px}
 .card h4{margin:14px 0 6px}
+.auth-close{flex:0 0 auto;min-width:38px}
+.auth-area .auth-form{overflow:visible}
