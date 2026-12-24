@@ -3726,7 +3726,8 @@ function renderChangeLog(main) {
             a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
             a.download = 'turfland-change-log-before-' + cutoff.slice(0, 10) + '.csv';
             a.click(); URL.revokeObjectURL(a.href);
-            if (!window.confirm('Downloaded ' + rows.length + ' records. Delete them from the Change Log now?')) return;
+            var verify = window.prompt('Downloaded ' + rows.length + ' records. Type the number of records to confirm download before deleting:');
+            if (verify !== String(rows.length)) { showMessage('Prune cancelled — records kept.', 'warning'); return; }
             sb.from('change_log').delete().lt('created_at', cutoff).then(function (r) {
               if (r.error) throw r.error;
               showMessage('Pruned ' + rows.length + ' old Change Log records.', 'ok');
@@ -3736,6 +3737,27 @@ function renderChangeLog(main) {
       } })
     ]));
   }
+  var upload = el('input', { type: 'file', accept: '.csv', 'aria-label': 'Upload old Change Log CSV' });
+  upload.addEventListener('change', function () {
+    var f = upload.files[0]; if (!f) return;
+    f.text().then(function (text) {
+      var lines = text.trim().split(/\r?\n/).slice(1);
+      clear(body);
+      body.appendChild(el('p', { text: 'Viewing uploaded log (' + lines.length + ' records) — temporary, not saved. Refresh to return to live log.' }));
+      var table = el('table');
+      table.appendChild(el('tr', null, ['When', 'Table', 'Details'].map(function (h) { return el('th', { text: h }); })));
+      lines.slice(0, 500).forEach(function (line) {
+        var cells = line.match(/"([^"]|"")*"/g) || [];
+        cells = cells.map(function (c) { return c.slice(1, -1).replace(/""/g, '"'); });
+        table.appendChild(el('tr', null, [
+          el('td', { text: (cells[1] || '').slice(0, 16).replace('T', ' ') }),
+          el('td', { text: cells[3] || '' }),
+          el('td', { text: (cells[6] || cells[5] || '').slice(0, 300) })]));
+      });
+      body.appendChild(el('div', { class: 'table-wrap' }, [table]));
+    });
+  });
+  card.appendChild(el('label', { class: 'toolbar' }, ['View old log: ', upload]));
   var body = el('div'); body.appendChild(el('p', { class: 'loading', text: 'Loading…' }));
   card.appendChild(body); main.appendChild(card);
   var TABLE_LABELS = { assignments: 'Schedule', people: 'People', coverage_notes: 'Absence coverage',
