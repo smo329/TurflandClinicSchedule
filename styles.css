@@ -629,3 +629,6 @@ html[data-theme="dark"] .absence-entry.missing-note{background:#3d2426}
   body.print-portrait .print-portrait-table .pt-team{left:4px!important;width:20px!important;padding:0 2px!important;box-sizing:border-box}
   body.print-portrait .print-portrait-table .pt-cell .pt-names{padding-left:32px!important;padding-right:8px!important}
 }
+@media print{
+  body.print-portrait .print-portrait-table .pt-team{font-size:5.5pt!important;letter-spacing:0}
+}
