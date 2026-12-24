@@ -458,6 +458,7 @@ function navItems() {
   return items;
 }
 function renderNav() {
+  document.querySelectorAll('.tools-menu').forEach(function (m) { m.remove(); });
   var nav = $('main-nav'); clear(nav);
   function navBtn(item) {
     return el('button', {
@@ -481,6 +482,7 @@ function renderNav() {
       type: 'button', role: 'menuitem',
       class: 'nav-menu-item' + (state.view === item[0] ? ' active' : ''),
       onclick: function () {
+        menu.classList.remove('open');
         state.view = item[0]; showMessage(''); renderNav(); renderView();
       }
     }, [item[1]]));
@@ -490,15 +492,30 @@ function renderNav() {
     'aria-haspopup': 'true', 'aria-expanded': 'false',
     onclick: function (ev) {
       ev.stopPropagation();
-      var open = wrap.classList.toggle('open');
+      var open = menu.classList.toggle('open');
+      wrap.classList.toggle('open', open);
+      if (open) {
+        var r = toggle.getBoundingClientRect();
+        menu.style.position = 'fixed';
+        menu.style.top = (r.bottom + 6) + 'px';
+        if (window.matchMedia('(max-width: 700px)').matches) {
+          menu.style.left = '12px'; menu.style.right = '12px';
+        } else {
+          menu.style.left = Math.min(r.left, window.innerWidth - 260) + 'px';
+          menu.style.right = 'auto';
+        }
+      }
       toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
     }
   }, ['Editor Tools ▾']);
   wrap.appendChild(toggle);
-  wrap.appendChild(menu);
   nav.appendChild(wrap);
+  menu.classList.add('tools-menu');
+  document.body.appendChild(menu);
   document.addEventListener('click', function (ev) {
-    if (!wrap.contains(ev.target)) wrap.classList.remove('open');
+    if (!wrap.contains(ev.target) && !menu.contains(ev.target)) {
+      wrap.classList.remove('open'); menu.classList.remove('open');
+    }
   });
 }
 function loadingInto(main, text) { clear(main); main.appendChild(el('p', { class: 'loading', text: text || 'Loading…' })); }
