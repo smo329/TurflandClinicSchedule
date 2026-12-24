@@ -1300,7 +1300,8 @@ function renderCoverage(main) {
         var cov = covByKey[key] || {};
         return { name: personName(pid), dates: collapseAbsenceDates(byKey[key], wk),
           note: cov.note_override || 'OUT', coverage: cov.coverage_text || '',
-          sort: state.peopleById[pid], first: byKey[key].map(function (e) { return e.date; }).sort()[0] };
+          sort: state.peopleById[pid], first: byKey[key].map(function (e) { return e.date; }).sort()[0],
+          isToday: byKey[key].some(function (e) { return e.date === today; }) };
       });
       (res[2].data || []).forEach(function (m) {
         rows.push({ name: m.display_name, dates: m.dates_text || '', note: m.note || '',
@@ -1317,7 +1318,7 @@ function renderCoverage(main) {
         var covCell = el('td');
         (r.coverage || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean)
           .forEach(function (name) { covCell.appendChild(el('div', { text: name })); });
-        table.appendChild(el('tr', null, [
+        table.appendChild(el('tr', { class: r.isToday ? 'today-row' : '' }, [
           el('td', { text: r.name }), el('td', { text: r.dates }),
           el('td', { text: r.note }), covCell
         ]));
