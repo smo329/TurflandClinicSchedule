@@ -1574,14 +1574,16 @@ function renderCoverage(main) {
           return el('th', { text: h, scope: 'col' });
         })));
         entries.forEach(function (e) {
-          var _cov = matchedPeople.some(function (mp) { return mp.id === e.person_id; }) ||
-            e.coveredFor.toLowerCase().indexOf(q.toLowerCase()) !== -1;
-          var _coverer = (e.coverage || '').toLowerCase().indexOf(q.toLowerCase()) !== -1;
+          var _cov = (e.coverage || '').trim().toLowerCase() !== 'none' &&
+            (matchedPeople.some(function (mp) { return mp.id === e.person_id; }) ||
+            e.coveredFor.toLowerCase().indexOf(q.toLowerCase()) !== -1);
+          var _coverer = (e.coverage || '').trim().toLowerCase() !== 'none' && (e.coverage || '').toLowerCase().indexOf(q.toLowerCase()) !== -1;
           if (covFilter.value === 'covered' && !_cov) return;
           if (covFilter.value === 'coverer' && !_coverer) return;
-          var isCovered = matchedPeople.some(function (mp) { return mp.id === e.person_id; }) ||
-            e.coveredFor.toLowerCase().indexOf(q.toLowerCase()) !== -1;
-          var isCoverer = (e.coverage || '').toLowerCase().indexOf(q.toLowerCase()) !== -1;
+          var isCovered = (e.coverage || '').trim().toLowerCase() !== 'none' &&
+            (matchedPeople.some(function (mp) { return mp.id === e.person_id; }) ||
+            e.coveredFor.toLowerCase().indexOf(q.toLowerCase()) !== -1);
+          var isCoverer = (e.coverage || '').trim().toLowerCase() !== 'none' && (e.coverage || '').toLowerCase().indexOf(q.toLowerCase()) !== -1;
           table.appendChild(el('tr', { class: isCovered && isCoverer ? 'cov-both' : isCovered ? 'cov-covered-row' : 'cov-coverer-row' }, [
             el('td', { text: fmtDate(e.week_start) }),
             el('td', { text: e.coveredFor }),
@@ -2891,7 +2893,6 @@ function renderTemplate(main) {
               var parts = key.split('|');
               var person = state.peopleById[parts[0]];
               if (!person || person.active === false) return;
-              if (typeSel.value && person.type !== typeSel.value) return;
               if (!stampPeople[parts[0]]) return;
               var date = addDaysISO(wk, Number(parts[1]) - 1);
               var weekOfMonth = Math.ceil(Number(date.slice(8, 10)) / 7);
