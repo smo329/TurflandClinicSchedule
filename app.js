@@ -346,6 +346,34 @@ function renderAuth() {
     } }, ['Editor sign in']);
     if (!window.matchMedia('(display-mode: standalone)').matches &&
         !window.navigator.standalone) area.appendChild(installBtn);
+    var themeBtn = el('button', { class: 'secondary theme-picker-btn', type: 'button',
+      text: '🎨 Theme', 'aria-label': 'Choose color theme', onclick: function (ev) {
+        ev.stopPropagation();
+        var old = document.querySelector('.theme-picker-menu');
+        if (old) { old.remove(); return; }
+        var menu = el('div', { class: 'theme-picker-menu', role: 'menu' });
+        [['uk-blue','UK Blue'],['dark','Dark'],['slate','Slate'],['teal','Teal'],['plum','Plum'],['contrast','High Contrast']]
+          .forEach(function (t) {
+            menu.appendChild(el('button', { type: 'button', class: 'theme-swatch theme-' + t[0],
+              text: t[1], onclick: function () {
+                try { localStorage.setItem('turfland-viewer-theme', t[0]); } catch (e) {}
+                applyTheme(t[0]); menu.remove();
+              } }));
+          });
+        document.body.appendChild(menu);
+        var r = themeBtn.getBoundingClientRect();
+        if (window.matchMedia('(max-width: 700px)').matches) {
+          menu.style.left = '50%'; menu.style.transform = 'translateX(-50%)';
+          menu.style.bottom = '64px'; menu.style.top = 'auto';
+        } else {
+          menu.style.top = (r.bottom + 6) + 'px';
+          menu.style.right = Math.max(8, window.innerWidth - r.right) + 'px';
+        }
+        document.addEventListener('click', function closeMenu(e2) {
+          if (!menu.contains(e2.target)) { menu.remove(); document.removeEventListener('click', closeMenu); }
+        });
+      } });
+    area.appendChild(themeBtn);
     area.appendChild(toggle);
     area.appendChild(form);
   }
@@ -377,7 +405,7 @@ function doSignIn(email, password) {
 function signOut() {
   sb.auth.signOut().then(function () {
     state.user = null; state.profile = null;
-    applyTheme('uk-blue'); // signed-out always shows the default scheme
+    applyTheme(localStorage.getItem('turfland-viewer-theme') || 'uk-blue');
     if (['edit', 'people-editor', 'rotations-editor', 'admin', 'changelog', 'account', 'people'].indexOf(state.view) !== -1) state.view = 'week';
     renderAuth(); renderNav(); renderView();
     showMessage('Signed out.', 'ok');
@@ -3531,7 +3559,7 @@ function renderView() {
   }
 }
 function init() {
-  applyTheme('uk-blue');
+  applyTheme(localStorage.getItem('turfland-viewer-theme') || localStorage.getItem('turfland-theme') || 'uk-blue');
   if (!configReady) {
     var banner = $('setup-banner');
     banner.hidden = false;

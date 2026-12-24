@@ -446,3 +446,14 @@ input::selection,textarea::selection{background:#005daa;color:#fff}
   .logo-img{height:auto;width:min(320px,88vw);max-width:100%}
   .header-inner{flex-wrap:wrap;justify-content:center}
 }
+/* Sign-in pops open on web too */
+.auth-toggle{display:inline-block}
+.auth-area .auth-form{display:none}
+.auth-area.auth-open .auth-form{display:flex;gap:6px;margin-top:6px}
+.auth-area.auth-open .auth-toggle{display:none}
+.theme-picker-menu{position:fixed;z-index:200;display:flex;flex-wrap:wrap;gap:6px;max-width:340px;
+  background:var(--card-bg,#fff);border:1px solid var(--border,#ccc);border-radius:12px;padding:10px;
+  box-shadow:0 10px 30px rgba(0,0,0,.25)}
+@media (display-mode: standalone){
+  .theme-picker-btn{position:fixed;right:12px;bottom:64px;z-index:95}
+}
