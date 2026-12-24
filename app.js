@@ -488,10 +488,17 @@ function navItems() {
     items.push(['edit', 'Edit Week'], ['people-editor', 'People Editor'],
       ['rotations-editor', 'Rotation Blocks'], ['template', 'Master Template'], ['inpatient', 'Inpatient Coverage'], ['changelog', 'Change Log'], ['account', 'Account']);
   }
-  if (isAdmin()) items.push(['admin', 'Manage Editors']);
+  if (isAdmin()) items.push(['admin', 'Manage Accounts']);
   return items;
 }
 function renderNav() {
+  if (isAdmin() && !state._reqChecked) {
+    state._reqChecked = true;
+    callManageEditors({ action: 'list-requests' }).then(function (rd) {
+      state._reqCount = (rd.requests || []).length;
+      if (state._reqCount) renderNav();
+    }).catch(function () {});
+  }
   document.querySelectorAll('.tools-menu').forEach(function (m) { m.remove(); });
   var nav = $('main-nav'); clear(nav);
   function navBtn(item) {
@@ -507,7 +514,7 @@ function renderNav() {
   var tools = [['edit', 'Edit Week'], ['people-editor', 'People Editor'],
     ['rotations-editor', 'Rotation Blocks'], ['template', 'Master Template'], ['inpatient', 'Inpatient Coverage'],
     ['changelog', 'Change Log']];
-  if (isAdmin()) tools.push(['admin', 'Manage Editors']);
+  if (isAdmin()) tools.push(['admin', 'Manage Accounts' + (state._reqCount ? ' 🔴' + state._reqCount : '')]);
   var toolsActive = tools.some(function (t) { return t[0] === state.view; });
   var wrap = el('span', { class: 'nav-menu-wrap' });
   var menu = el('div', { class: 'nav-menu', role: 'menu' });
@@ -3587,7 +3594,7 @@ function renderInpatient(main) {
 
 function renderAdmin(main) {
   clear(main);
-  main.appendChild(el('h2', { text: 'Manage Editors' }));
+  main.appendChild(el('h2', { text: 'Manage Accounts' }));
   var msg = el('p', { class: 'small', 'aria-live': 'polite' });
   var listCard = el('section', { class: 'card' });
   var createCard = el('section', { class: 'card' });
