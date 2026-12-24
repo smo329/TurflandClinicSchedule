@@ -555,7 +555,9 @@ function nameList(items) { // items: [{name, tag}]
   if (!items.length) return el('p', { class: 'muted small', text: '—' });
   var ul = el('ul', { class: 'plain-list' });
   items.forEach(function (it) {
-    var li = el('li', null, [it.name]);
+    var m = /^(.*) \((PGY[0-9])\)$/.exec(it.name);
+    var li = el('li', null, [m ? m[1] : it.name]);
+    if (m) li.appendChild(el('span', { class: 'muted', text: ' (' + m[2] + ')' }));
     if (it.tag) li.appendChild(el('span', { class: 'muted', text: ' (' + it.tag + ')' }));
     ul.appendChild(li);
   });
