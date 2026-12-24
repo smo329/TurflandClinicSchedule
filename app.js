@@ -1383,6 +1383,9 @@ function renderCoverage(main) {
   var rangeBar = el('div', { class: 'toolbar no-print' }, [
     el('label', null, ['From ', fromInput]), el('label', null, ['Through ', toInput]),
     el('button', { type: 'button', class: 'secondary', onclick: function () {
+      fromInput.value = addDaysISO(todayISO(), -13); toInput.value = todayISO(); loadRange();
+    } }, ['Previous 14 days']),
+    el('button', { type: 'button', class: 'secondary', onclick: function () {
       fromInput.value = todayISO(); toInput.value = addDaysISO(todayISO(), 13); loadRange();
     } }, ['Next 14 days'])
   ]);
