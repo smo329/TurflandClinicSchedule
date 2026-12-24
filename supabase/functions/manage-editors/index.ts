@@ -104,9 +104,9 @@ Deno.serve(async (req: Request) => {
       return json({ok:true});
     }
     const uname=(pub.username??"").trim().toLowerCase();
-    let {data:prof}=await adminP.from("profiles").select("id,security_question,security_answer_hash,active").eq("username",uname).maybeSingle();
+    let {data:prof}=await adminP.from("profiles").select("id,security_question,security_answer_hash,security_answer,active").eq("username",uname).maybeSingle();
     if(!prof && uname.includes("@")){
-      const r=await adminP.from("profiles").select("id,security_question,security_answer_hash,active").ilike("backup_email",uname).maybeSingle();
+      const r=await adminP.from("profiles").select("id,security_question,security_answer_hash,security_answer,active").ilike("backup_email",uname).maybeSingle();
       prof=r.data;
     }
     if(pub.action==="get-question"){
@@ -116,7 +116,7 @@ Deno.serve(async (req: Request) => {
     }
     if(!prof||!prof.active) return fail("Account not found.",404);
     if(!prof.security_answer_hash) return fail("No security question set. Contact Skyler.",400);
-    if(await hashAns(pub.answer??"")!==prof.security_answer_hash) return fail("Answer does not match.",403);
+    if(prof.security_answer ? (pub.answer??"").trim().toLowerCase()!==prof.security_answer.trim().toLowerCase() : await hashAns(pub.answer??"")!==prof.security_answer_hash) return fail("Answer does not match.",403);
     if((pub.password??"").length<8) return fail("Password must be at least 8 characters.",400);
     if(pub.confirm_password!==undefined && pub.confirm_password!==pub.password) return fail("Passwords do not match.",400);
     const {error:ue}=await adminP.auth.admin.updateUserById(prof.id,{password:pub.password});
@@ -200,7 +200,7 @@ Deno.serve(async (req: Request) => {
     switch (action) {
       case "set-security": {
         async function hashAns2(a:string){ const buf=await crypto.subtle.digest("SHA-256", new TextEncoder().encode(a.trim().toLowerCase())); return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join(""); }
-        const {error}=await admin.from("profiles").update({security_question:(body.question??"").trim(),security_answer_hash:await hashAns2(body.answer??"")}).eq("id",callerId);
+        const {error}=await admin.from("profiles").update({security_question:(body.question??"").trim(),security_answer:(body.answer??"").trim(),security_answer_hash:await hashAns2(body.answer??"")}).eq("id",callerId);
         if(error) return fail(error.message,500);
         return json({ok:true});
       }

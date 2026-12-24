@@ -3910,13 +3910,17 @@ function renderAccount(main) {
   card.appendChild(el('p', { class: 'muted small', text: 'Set a question only you can answer. Forgot-password uses it — no email needed.' }));
   (function () {
     var q = el('input', { type: 'text', placeholder: 'e.g. First pet name?', value: state.profile.security_question || '' });
-    var a = el('input', { type: 'text', placeholder: 'Answer', value: state.profile.security_question ? '••••••••' : '' });
+    var a = el('input', { type: 'text', placeholder: 'Answer', value: state.profile.security_answer || (state.profile.security_question ? '••••••••' : ''), type: 'password' });
     var btn = el('button', { type: 'button', text: 'Save question', onclick: function () {
       callManageEditors({ action: 'set-security', question: q.value.trim(), answer: a.value })
         .then(function () { state.profile.security_question = q.value.trim(); btn.textContent = '✓ Saved'; setTimeout(function () { btn.textContent = 'Save question'; }, 2500); acctMsg('✓ Recovery question saved.', true); })
         .catch(function (e) { showMessage(e.message, 'error'); });
     } });
-    card.appendChild(el('div', { class: 'field-row' }, [el('label', null, ['Question', q]), el('label', null, ['Answer', a]), btn]));
+    var reveal = el('button', { type: 'button', class: 'secondary', text: '👁 Reveal', onclick: function () {
+        a.type = a.type === 'password' ? 'text' : 'password';
+        reveal.textContent = a.type === 'password' ? '👁 Reveal' : '🙈 Hide';
+      } });
+    card.appendChild(el('div', { class: 'field-row' }, [el('label', null, ['Question', q]), el('label', null, ['Answer', a]), reveal, btn]));
   })();
   card.appendChild(el('h4', { text: 'Change password' }));
   var pw1 = el('input', { type: 'password', placeholder: 'New password', 'aria-label': 'New password', autocomplete: 'new-password' });
