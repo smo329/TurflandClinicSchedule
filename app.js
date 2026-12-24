@@ -575,7 +575,7 @@ function renderNav() {
       }
       toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
     }
-  }, ['Editor Tools ▾']);
+  }, ['Editor Tools' + (state._reqCount ? ' 🔴' + state._reqCount : '') + ' ▾']);
   wrap.appendChild(toggle);
   nav.appendChild(wrap);
   menu.classList.add('tools-menu');
@@ -3638,7 +3638,7 @@ function renderAdmin(main) {
         rd.requests.forEach(function (rq) {
           card.appendChild(el('p', null, [rq.name + (rq.email ? ' · ' + rq.email : '') + (rq.note ? ' — ' + rq.note : '') + ' ',
             el('button', { type: 'button', class: 'secondary', text: 'Dismiss', onclick: function () {
-              callManageEditors({ action: 'dismiss-request', request_id: rq.id }).then(function () { renderAdmin(main); });
+              callManageEditors({ action: 'dismiss-request', request_id: rq.id }).then(function () { state._reqCount = Math.max(0, (state._reqCount || 1) - 1); renderNav(); renderAdmin(main); });
             } })]));
         });
         main.insertBefore(card, main.children[1] || null);
