@@ -103,10 +103,15 @@ Deno.serve(async (req: Request) => {
       return json({ok:true});
     }
     const uname=(pub.username??"").trim().toLowerCase();
-    const {data:prof}=await adminP.from("profiles").select("id,security_question,security_answer_hash,active").eq("username",uname).maybeSingle();
+    let {data:prof}=await adminP.from("profiles").select("id,security_question,security_answer_hash,active").eq("username",uname).maybeSingle();
+    if(!prof && uname.includes("@")){
+      const r=await adminP.from("profiles").select("id,security_question,security_answer_hash,active").ilike("backup_email",uname).maybeSingle();
+      prof=r.data;
+    }
     if(pub.action==="get-question"){
-      if(!prof?.security_question) return json({ok:true,question:null});
-      return json({ok:true,question:prof.security_question});
+      if(!prof) return json({ok:true,found:false,question:null});
+      if(!prof.security_question) return json({ok:true,found:true,question:null});
+      return json({ok:true,found:true,question:prof.security_question});
     }
     if(!prof||!prof.active) return fail("Account not found.",404);
     if(!prof.security_answer_hash) return fail("No security question set. Contact Skyler.",400);

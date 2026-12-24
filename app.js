@@ -374,13 +374,14 @@ function renderAuth() {
       } }),
       el('button', { type: 'button', class: 'link-btn', text: 'Forgot password?', onclick: function () {
         clear(authPanel);
-        var un = el('input', { type: 'text', placeholder: 'Username' });
+        var un = el('input', { type: 'text', placeholder: 'Username or email' });
         var step = el('div');
         authPanel.appendChild(el('div', { class: 'auth-panel-box' }, [
           el('strong', { text: 'Forgot password' }), un,
           el('button', { type: 'button', text: 'Get my question', onclick: function () {
             pubCall({ action: 'get-question', username: un.value.trim() }).then(function (d) {
               clear(step);
+              if (!d.found) { step.appendChild(el('p', { text: 'No account found for that username or email.' })); return; }
               if (!d.question) { step.appendChild(el('p', { text: 'No security question set — contact Skyler to reset.' })); return; }
               var ans = el('input', { type: 'text', placeholder: d.question });
               var pw = el('input', { type: 'password', placeholder: 'New password (8+ characters)' });
