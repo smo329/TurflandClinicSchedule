@@ -1447,12 +1447,12 @@ function renderCoverage(main) {
   }
   loadRange();
   var card = el('details', { class: 'card coverage-search-card' });
-  card.appendChild(el('summary', { text: '🔎 Coverage Search — who covered / was covered for' }));
+  card.appendChild(el('summary', { text: '🔎 Coverage Search — who covered / who was out' }));
   card.appendChild(el('p', { class: 'muted', text: 'Search who covered (coverage text) or who was covered for. Coverage text is shown verbatim.' }));
   var input = el('input', { type: 'search', placeholder: 'e.g. Heiman', 'aria-label': 'Search coverage' });
   var covFilter = el('select', { 'aria-label': 'Filter coverage results' }, [
     el('option', { value: 'all', text: 'Show all' }),
-    el('option', { value: 'covered', text: 'Only when covered for' }),
+    el('option', { value: 'covered', text: 'Only when they were out' }),
     el('option', { value: 'coverer', text: 'Only when they covered' })
   ]);
   covFilter.addEventListener('change', function () { if (input.value.trim()) run(); });
@@ -1520,18 +1520,18 @@ function renderCoverage(main) {
         });
         clear(out);
         out.appendChild(el('p', { class: 'small' }, [
-          el('span', { class: 'cov-legend cov-covered', text: 'Was covered for' }), ' ',
+          el('span', { class: 'cov-legend cov-covered', text: 'They were out' }), ' ',
           el('span', { class: 'cov-legend cov-coverer', text: 'Covered for someone else' })
         ]));
         out.appendChild(el('p', null, [
           el('strong', { text: entries.length + ' coverage entr' + (entries.length === 1 ? 'y' : 'ies') + ' found.' }),
           matchedPeople.length
-            ? el('span', { text: ' Derived absence half-days for matched covered-for person(s): ' + totalHalfDays + '.' })
+            ? el('span', { text: ' Absence half-days for matched person: ' + totalHalfDays + '.' })
             : el('span', { text: '' })
         ]));
         if (!entries.length) return;
         var table = el('table', { 'aria-label': 'Coverage results' });
-        table.appendChild(el('tr', null, ['Week', 'Covered for', 'Dates', 'Note', 'Coverage'].map(function (h) {
+        table.appendChild(el('tr', null, ['Week', 'Person out', 'Dates', 'Note', 'Coverage'].map(function (h) {
           return el('th', { text: h, scope: 'col' });
         })));
         entries.forEach(function (e) {
