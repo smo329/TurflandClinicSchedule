@@ -400,3 +400,7 @@ button.outages-side{border:0;cursor:pointer;font:inherit}
 }
 .auth-area input::selection{background:#005daa;color:#fff}
 input::selection,textarea::selection{background:#005daa;color:#fff}
+.shortcut-help-btn{position:fixed;right:14px;bottom:14px;width:36px;height:36px;border-radius:50%;
+  background:rgba(0,58,112,.55);color:#fff;border:none;font-size:1.1rem;font-weight:700;cursor:pointer;z-index:90}
+.shortcut-help-btn:hover{background:rgba(0,58,112,.85)}
+@media (max-width:700px){.shortcut-help-btn{display:none}}

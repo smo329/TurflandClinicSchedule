@@ -867,12 +867,29 @@ function drawWeek(main, d) {
     drawerBody.appendChild(panelEl);
     drawer.classList.add('open');
   }
-  main.appendChild(el('button', { type: 'button', class: 'outages-side',
-    text: 'Outages / coverage',
-    onclick: function () { openDrawer(absencesPanel(d)); } }));
-  main.appendChild(el('button', { type: 'button', class: 'outages-side rotations-side',
-    text: 'Rotations',
-    onclick: function () { openDrawer(rotationsPanel(d)); } }));
+  var outBtn = el('button', { type: 'button', class: 'outages-side',
+    onclick: function () { openDrawer(absencesPanel(d)); } });
+  outBtn.innerHTML = '<u>O</u>utages / coverage';
+  main.appendChild(outBtn);
+  var rotBtn = el('button', { type: 'button', class: 'outages-side rotations-side',
+    onclick: function () { openDrawer(rotationsPanel(d)); } });
+  rotBtn.innerHTML = '<u>R</u>otations';
+  main.appendChild(rotBtn);
+  var helpBtn = el('button', { type: 'button', class: 'shortcut-help-btn', text: '?',
+    'aria-label': 'Keyboard shortcuts', onclick: function () {
+      var old = document.querySelector('.shortcut-help');
+      if (old) { old.remove(); return; }
+      var help = document.createElement('div');
+      help.className = 'modal-overlay shortcut-help';
+      help.innerHTML = '<div class="card modal-box"><h3>Keyboard shortcuts</h3>' +
+        '<p><b>← / →</b> previous / next week</p>' +
+        '<p><b>O</b> Outages / coverage panel</p>' +
+        '<p><b>R</b> Rotations panel</p>' +
+        '<p><b>Esc</b> close panel</p></div>';
+      help.addEventListener('click', function () { help.remove(); });
+      document.body.appendChild(help);
+    } });
+  main.appendChild(helpBtn);
 }
 function derivedAbsences(d) {
   // person_id -> {person, entries:[{date,half}], statuses:[]}
