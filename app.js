@@ -3910,10 +3910,10 @@ function renderAccount(main) {
   card.appendChild(el('p', { class: 'muted small', text: 'Set a question only you can answer. Forgot-password uses it — no email needed.' }));
   (function () {
     var q = el('input', { type: 'text', placeholder: 'e.g. First pet name?', value: state.profile.security_question || '' });
-    var a = el('input', { type: 'text', placeholder: state.profile.security_question ? 'Answer saved — type to change' : 'Answer' });
+    var a = el('input', { type: 'text', placeholder: 'Answer', value: state.profile.security_question ? '••••••••' : '' });
     var btn = el('button', { type: 'button', text: 'Save question', onclick: function () {
       callManageEditors({ action: 'set-security', question: q.value.trim(), answer: a.value })
-        .then(function () { showMessage('Recovery question saved.', 'ok'); })
+        .then(function () { state.profile.security_question = q.value.trim(); btn.textContent = '✓ Saved'; setTimeout(function () { btn.textContent = 'Save question'; }, 2500); acctMsg('✓ Recovery question saved.', true); })
         .catch(function (e) { showMessage(e.message, 'error'); });
     } });
     card.appendChild(el('div', { class: 'field-row' }, [el('label', null, ['Question', q]), el('label', null, ['Answer', a]), btn]));
