@@ -3862,6 +3862,22 @@ function renderAccount(main) {
     } });
     card.appendChild(el('div', { class: 'field-row' }, [q, a, btn]));
   })();
+  card.appendChild(el('h4', { text: 'Change password' }));
+  var pw1 = el('input', { type: 'password', placeholder: 'New password', 'aria-label': 'New password', autocomplete: 'new-password' });
+  var pw2 = el('input', { type: 'password', placeholder: 'Confirm new password', 'aria-label': 'Confirm new password', autocomplete: 'new-password' });
+  var form = el('form', { 'aria-label': 'Change password' }, [pw1, pw2,
+    el('button', { type: 'submit' }, ['Change password'])]);
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    if (!pw1.value || pw1.value.length < 8) { showMessage('Password must be at least 8 characters.', 'warning'); return; }
+    if (pw1.value !== pw2.value) { showMessage('Passwords do not match.', 'warning'); return; }
+    sb.auth.updateUser({ password: pw1.value }).then(function (r) {
+      if (r.error) throw r.error;
+      pw1.value = ''; pw2.value = '';
+      showMessage('Password changed.', 'ok');
+    }).catch(function (e) { showMessage('Could not change password: ' + errText(e), 'error'); });
+  });
+  card.appendChild(form);
   card.appendChild(el('h3', { class:'acct-group', text: '🎨 Appearance' }));
   card.appendChild(el('h4', { text: 'Color scheme' }));
   var themeRow = el('div', { class: 'toolbar theme-row' });
@@ -3880,22 +3896,6 @@ function renderAccount(main) {
     themeRow.appendChild(btn);
   });
   card.appendChild(themeRow);
-  card.appendChild(el('h4', { text: 'Change password' }));
-  var pw1 = el('input', { type: 'password', placeholder: 'New password', 'aria-label': 'New password', autocomplete: 'new-password' });
-  var pw2 = el('input', { type: 'password', placeholder: 'Confirm new password', 'aria-label': 'Confirm new password', autocomplete: 'new-password' });
-  var form = el('form', { 'aria-label': 'Change password' }, [pw1, pw2,
-    el('button', { type: 'submit' }, ['Change password'])]);
-  form.addEventListener('submit', function (ev) {
-    ev.preventDefault();
-    if (!pw1.value || pw1.value.length < 8) { showMessage('Password must be at least 8 characters.', 'warning'); return; }
-    if (pw1.value !== pw2.value) { showMessage('Passwords do not match.', 'warning'); return; }
-    sb.auth.updateUser({ password: pw1.value }).then(function (r) {
-      if (r.error) throw r.error;
-      pw1.value = ''; pw2.value = '';
-      showMessage('Password changed.', 'ok');
-    }).catch(function (e) { showMessage('Could not change password: ' + errText(e), 'error'); });
-  });
-  card.appendChild(form);
   main.appendChild(card);
 }
 function renderView() {
