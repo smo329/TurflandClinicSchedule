@@ -684,7 +684,7 @@ html[data-theme="dark"] .absence-entry.missing-note{background:#3d2426}
 }
 @media (max-width:700px){
   .field-row{flex-wrap:wrap}
-  .field-row input{flex:1 1 140px;min-width:0;box-sizing:border-box}
+  .field-row>input{flex:1 1 140px;min-width:0;box-sizing:border-box}
 }
 .field-row>label{display:flex;flex-direction:column;gap:4px;font-weight:600}
 .field-row>label{flex:1 1 160px;min-width:0}
@@ -695,3 +695,13 @@ html[data-theme="dark"] .absence-entry.missing-note{background:#3d2426}
 
 .edit-side .field-row{align-items:stretch}
 .edit-side .field{flex:none;margin-bottom:0}
+
+@media (max-width:700px){
+  .field input,.field select{flex:none;height:auto}
+  .app-main{overflow-x:clip;max-width:100vw;box-sizing:border-box}
+  .block-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;width:100%;box-sizing:border-box}
+  .block-row-label{grid-column:1/-1;white-space:normal}
+  .block-row>span{display:none}
+  .block-row input[type="date"]{width:100%;min-width:0;box-sizing:border-box}
+  .block-row button{width:100%;min-width:0;white-space:normal}
+}
