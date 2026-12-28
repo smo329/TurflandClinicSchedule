@@ -726,3 +726,8 @@ html[data-theme="dark"] .ratio-ok{background:#274d2d;color:#cdeeb0}
 html[data-theme="dark"] .ratio-bad{background:#5a2b2e;color:#ffc9c9}
 html[data-theme="dark"] .error-text{color:#ff9c9c}
 html[data-theme="dark"] .ok-text{color:#9ccc9c}
+html[data-theme="dark"] .cov-covered{background:#1e3a5f;color:#cfe6ff}
+html[data-theme="dark"] .cov-coverer{background:#1c3a26;color:#cdeeb0}
+html[data-theme="dark"] .current-row{background:#1e3a5f;color:#e8eef4}
+html[data-theme="dark"] .block-cell:hover,html[data-theme="dark"] .block-cell:focus{background:#101a26;color:#e8eef4}
+html[data-theme="dark"] .theme-picker-menu{background:#18222f;color:#e8eef4}
