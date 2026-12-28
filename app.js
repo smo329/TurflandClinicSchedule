@@ -1180,7 +1180,7 @@ function absencesPanel(d) {
     rows.push({ name: m.display_name, dates: m.dates_text || '', note: m.note || '', coverage: m.coverage_text || '' });
   });
   if (!rows.length) { card.appendChild(el('p', { class: 'muted', text: 'No absences recorded this week.' })); return card; }
-  if (isEditor()) {
+  if (isEditor() && window.matchMedia('(max-width: 700px)').matches) {
     rows.forEach(function (r) {
       if (!r.person_id) {
         card.appendChild(el('div', { class: 'absence-edit-entry' }, [
@@ -1225,13 +1225,39 @@ function absencesPanel(d) {
   var thead = el('tr', null, ['Name', 'Dates', 'Note', 'Coverage'].map(function (h) { return el('th', { text: h, scope: 'col' }); }));
   table.appendChild(thead);
   rows.forEach(function (r) {
-    var covCell = el('td');
-    (r.coverage || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean)
-      .forEach(function (name) { covCell.appendChild(el('div', { text: name })); });
-    table.appendChild(el('tr', null, [
-      el('td', { text: r.name }), el('td', { text: r.dates }),
-      el('td', { text: r.note || '' }), covCell
-    ]));
+    if (isEditor() && r.person_id) {
+      var noteInput = absenceNoteSelect(r.note_override, 'Absence note for ' + r.name);
+      var noteFree = el('input', { type: 'text', placeholder: 'Or custom note…',
+        value: (r.note_override && ABSENCE_NOTES.indexOf(r.note_override) === -1) ? r.note_override : '',
+        'aria-label': 'Custom absence note for ' + r.name });
+      var covSel = coverageSelect(r.coverage, 'Coverage for ' + r.name);
+      var saveBtn = el('button', { type: 'button', text: 'Save', onclick: function () {
+        saveBtn.disabled = true;
+        sb.from('coverage_notes').upsert({
+          person_id: r.person_id, week_start: d.weekStart,
+          note_override: noteFree.value.trim() || noteInput.value || null,
+          coverage_text: covSel.value || null
+        }, { onConflict: 'person_id,week_start' }).then(function (res) {
+          saveBtn.disabled = false;
+          if (res.error) throw res.error;
+          saveBtn.textContent = '✓ Saved';
+          setTimeout(function () { saveBtn.textContent = 'Save'; }, 2500);
+          showMessage('Absence note saved for ' + r.name + '.', 'ok');
+        }).catch(function (e) { saveBtn.disabled = false; showMessage('Save failed: ' + errText(e), 'error'); });
+      } });
+      table.appendChild(el('tr', null, [
+        el('td', { text: r.name }), el('td', { text: r.dates }),
+        el('td', null, [noteInput, noteFree]), el('td', null, [covSel, saveBtn])
+      ]));
+    } else {
+      var covCell = el('td');
+      (r.coverage || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean)
+        .forEach(function (name) { covCell.appendChild(el('div', { text: name })); });
+      table.appendChild(el('tr', null, [
+        el('td', { text: r.name }), el('td', { text: r.dates }),
+        el('td', { text: r.note || '' }), covCell
+      ]));
+    }
   });
   card.appendChild(el('div', { class: 'table-wrap' }, [table]));
   return card;
