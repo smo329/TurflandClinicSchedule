@@ -705,3 +705,10 @@ html[data-theme="dark"] .absence-entry.missing-note{background:#3d2426}
   .block-row input[type="date"]{width:100%;min-width:0;box-sizing:border-box}
   .block-row button{width:100%;min-width:0;white-space:normal}
 }
+
+.absence-edit-entry{background:var(--card,#fff);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:10px}
+.absence-edit-head{display:flex;justify-content:space-between;gap:12px;align-items:baseline;border-bottom:1px solid var(--border);padding-bottom:8px;margin-bottom:10px}
+.absence-edit-entry .field{margin-bottom:10px}
+.absence-edit-entry input,.absence-edit-entry select{width:100%;box-sizing:border-box}
+.absence-edit-actions{text-align:right}
+.coverage-chip{display:inline-flex;align-items:center;gap:2px;white-space:nowrap}

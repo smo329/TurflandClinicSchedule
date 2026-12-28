@@ -1180,11 +1180,17 @@ function absencesPanel(d) {
     rows.push({ name: m.display_name, dates: m.dates_text || '', note: m.note || '', coverage: m.coverage_text || '' });
   });
   if (!rows.length) { card.appendChild(el('p', { class: 'muted', text: 'No absences recorded this week.' })); return card; }
-  var table = el('table', { 'aria-label': 'Absences and coverage', class: 'absences-table' });
-  var thead = el('tr', null, ['Name', 'Dates', 'Note', 'Coverage'].map(function (h) { return el('th', { text: h, scope: 'col' }); }));
-  table.appendChild(thead);
-  rows.forEach(function (r) {
-    if (isEditor() && r.person_id) {
+  if (isEditor()) {
+    rows.forEach(function (r) {
+      if (!r.person_id) {
+        card.appendChild(el('div', { class: 'absence-edit-entry' }, [
+          el('div', { class: 'absence-edit-head' }, [
+            el('strong', { text: r.name }),
+            el('span', { class: 'muted', text: r.dates || '' })]),
+          el('p', { text: [r.note, r.coverage ? 'Coverage: ' + r.coverage : ''].filter(Boolean).join(' · ') })
+        ]));
+        return;
+      }
       var noteInput = absenceNoteSelect(r.note_override, 'Absence note for ' + r.name);
       var noteFree = el('input', { type: 'text', placeholder: 'Or custom note…',
         value: (r.note_override && ABSENCE_NOTES.indexOf(r.note_override) === -1) ? r.note_override : '',
@@ -1199,26 +1205,33 @@ function absencesPanel(d) {
         }, { onConflict: 'person_id,week_start' }).then(function (res) {
           saveBtn.disabled = false;
           if (res.error) throw res.error;
+          saveBtn.textContent = '✓ Saved';
+          setTimeout(function () { saveBtn.textContent = 'Save'; }, 2500);
           showMessage('Absence note saved for ' + r.name + '.', 'ok');
         }).catch(function (e) { saveBtn.disabled = false; showMessage('Save failed: ' + errText(e), 'error'); });
       } });
-      var printNote = el('span', { class: 'print-only', text: r.note || '' });
-      var printCov = el('span', { class: 'print-only' });
-      (r.coverage || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean)
-        .forEach(function (name) { printCov.appendChild(el('div', { text: name })); });
-      table.appendChild(el('tr', null, [
-        el('td', { text: r.name }), el('td', { text: r.dates }),
-        el('td', null, [noteInput, noteFree, printNote]), el('td', null, [covSel, saveBtn, printCov])
+      card.appendChild(el('div', { class: 'absence-edit-entry' }, [
+        el('div', { class: 'absence-edit-head' }, [
+          el('strong', { text: r.name }),
+          el('span', { class: 'muted', text: r.dates || '' })]),
+        el('div', { class: 'field' }, [el('label', { text: 'Note' }), noteInput, noteFree]),
+        el('div', { class: 'field' }, [el('label', { text: 'Coverage' }), covSel]),
+        el('div', { class: 'absence-edit-actions' }, [saveBtn])
       ]));
-    } else {
-      var covCell = el('td');
-      (r.coverage || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean)
-        .forEach(function (name) { covCell.appendChild(el('div', { text: name })); });
-      table.appendChild(el('tr', null, [
-        el('td', { text: r.name }), el('td', { text: r.dates }),
-        el('td', { text: r.note || '' }), covCell
-      ]));
-    }
+    });
+    return card;
+  }
+  var table = el('table', { 'aria-label': 'Absences and coverage', class: 'absences-table' });
+  var thead = el('tr', null, ['Name', 'Dates', 'Note', 'Coverage'].map(function (h) { return el('th', { text: h, scope: 'col' }); }));
+  table.appendChild(thead);
+  rows.forEach(function (r) {
+    var covCell = el('td');
+    (r.coverage || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean)
+      .forEach(function (name) { covCell.appendChild(el('div', { text: name })); });
+    table.appendChild(el('tr', null, [
+      el('td', { text: r.name }), el('td', { text: r.dates }),
+      el('td', { text: r.note || '' }), covCell
+    ]));
   });
   card.appendChild(el('div', { class: 'table-wrap' }, [table]));
   return card;
