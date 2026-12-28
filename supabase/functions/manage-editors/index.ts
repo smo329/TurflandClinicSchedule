@@ -59,6 +59,36 @@ interface RequestBody {
   confirm_password?: string;
 }
 
+async function sha256Hex(text: string): Promise<string> {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+// Quiet abuse protection for the public (no-login) actions: at most `limit`
+// calls per 15 minutes per IP and per identifier. Keys are hashed, so no
+// IPs or usernames are stored in plain text.
+async function rateLimited(
+  admin: ReturnType<typeof createClient>, req: Request,
+  action: string, identifier: string, limit: number,
+): Promise<boolean> {
+  const ip = (req.headers.get("cf-connecting-ip") ??
+    (req.headers.get("x-forwarded-for") ?? "").split(",")[0]).trim() || "unknown";
+  const now = Date.now();
+  for (const raw of [`${action}:ip:${ip}`, `${action}:id:${identifier.toLowerCase()}`]) {
+    const key = await sha256Hex(raw);
+    const { data } = await admin.from("rate_limits").select("window_start,count")
+      .eq("key", key).maybeSingle();
+    if (!data || now - new Date(data.window_start).getTime() > 15 * 60 * 1000) {
+      await admin.from("rate_limits").upsert(
+        { key, window_start: new Date(now).toISOString(), count: 1 }, { onConflict: "key" });
+    } else if (data.count >= limit) {
+      return true;
+    } else {
+      await admin.from("rate_limits").update({ count: data.count + 1 }).eq("key", key);
+    }
+  }
+  return false;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -82,6 +112,9 @@ Deno.serve(async (req: Request) => {
     const admin0 = createClient(supabaseUrl, serviceRoleKey, {
       auth: { autoRefreshToken: false, persistSession: false },
     });
+    if (await rateLimited(admin0, req, "resolve-login", identifier, 30)) {
+      return fail("Too many tries. Wait a few minutes and try again.", 429);
+    }
     if (identifier.includes("@")) {
       const { data } = await admin0.from("profiles")
         .select("username").ilike("backup_email", identifier).maybeSingle();
@@ -96,6 +129,11 @@ Deno.serve(async (req: Request) => {
   const pub = earlyBody;
   if (pub && ["request-account","get-question","reset-with-answer"].includes(pub.action ?? "")) {
     const adminP = createClient(supabaseUrl, serviceRoleKey, { auth:{autoRefreshToken:false,persistSession:false} });
+    const pubLimit = pub.action === "get-question" ? 10 : 5;
+    const pubId = (pub.username ?? pub.email ?? pub.name ?? "").trim();
+    if (await rateLimited(adminP, req, pub.action ?? "", pubId, pubLimit)) {
+      return fail("Too many tries. Wait a few minutes and try again.", 429);
+    }
     async function hashAns(a:string){ const buf=await crypto.subtle.digest("SHA-256", new TextEncoder().encode(a.trim().toLowerCase())); return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join(""); }
     if (pub.action==="request-account") {
       if (!(pub.name??"").trim()) return fail("Name required.",400);

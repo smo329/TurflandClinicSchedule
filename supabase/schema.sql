@@ -507,3 +507,13 @@ revoke all on
   public.settings,
   public.change_log
 from public;
+
+
+-- Public-endpoint rate limiting (request-account / forgot password)
+create table if not exists public.rate_limits (
+  key text primary key,
+  window_start timestamptz not null default now(),
+  count integer not null default 1
+);
+alter table public.rate_limits enable row level security;
+grant all on public.rate_limits to service_role;

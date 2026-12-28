@@ -529,7 +529,7 @@ function navItems() {
   var items = PUBLIC_VIEWS.slice();
   if (isEditor()) {
     items.push(['edit', 'Edit Week'], ['people-editor', 'People Editor'],
-      ['rotations-editor', 'Rotation Blocks'], ['template', 'Master Template'], ['inpatient', 'Inpatient Coverage'], ['changelog', 'Change Log'], ['account', 'Account']);
+      ['rotations-editor', 'Rotation Blocks'], ['template', 'Master Template'], ['inpatient', 'Inpatient Coverage'], ['coverage-gaps', 'Coverage Gaps'], ['changelog', 'Change Log'], ['account', 'Account']);
   } else if (isResidencyCoordinator()) {
     items.push(['rotations-editor', 'Rotation Blocks'], ['account', 'Account']);
   }
@@ -558,7 +558,7 @@ function renderNav() {
   // Editors/admins get every tool; Residency Coordinators only Rotation Blocks.
   var tools = isEditor() ? [['edit', 'Edit Week'], ['people-editor', 'People Editor'],
     ['rotations-editor', 'Rotation Blocks'], ['template', 'Master Template'], ['inpatient', 'Inpatient Coverage'],
-    ['changelog', 'Change Log']] : [['rotations-editor', 'Rotation Blocks']];
+    ['coverage-gaps', 'Coverage Gaps'], ['changelog', 'Change Log']] : [['rotations-editor', 'Rotation Blocks']];
   if (isAdmin()) tools.push(['admin', 'Manage Accounts' + (state._reqCount ? ' 🔴' + state._reqCount : '')]);
   var toolsActive = tools.some(function (t) { return t[0] === state.view; });
   var wrap = el('span', { class: 'nav-menu-wrap' });
@@ -3288,7 +3288,7 @@ function renderTemplate(main) {
               });
             }
             var ruleNotes = [];
-            if (/^fm3$/i.test(templateName.trim()) && block) {
+            if (/\bfm3\b/i.test(templateName.trim()) && block) {
               var sortedBlocks = blocks.slice().sort(function (a, b) {
                 return a.start_date < b.start_date ? -1 : 1;
               });
@@ -4066,6 +4066,85 @@ function renderAccount(main) {
   card.appendChild(themeRow);
   main.appendChild(card);
 }
+function renderCoverageGaps(main) {
+  clear(main);
+  main.appendChild(el('h1', { class: 'page-title', text: 'Coverage Gaps' }));
+  var card = el('section', { class: 'card' });
+  card.appendChild(el('p', { class: 'muted', text: 'Upcoming Out absences missing coverage, a note, or both. Coverage set to None counts as handled.' }));
+  var rangeSel = el('select', { 'aria-label': 'Date range' }, [
+    el('option', { value: '30', text: 'Next 30 days' }),
+    el('option', { value: '90', text: 'Next 90 days', selected: 'selected' }),
+    el('option', { value: '365', text: 'Next year' })
+  ]);
+  var filterSel = el('select', { 'aria-label': 'Gap filter' }, [
+    el('option', { value: 'all', text: 'All gaps' }),
+    el('option', { value: 'coverage', text: 'Missing coverage' }),
+    el('option', { value: 'note', text: 'Missing note' })
+  ]);
+  var body = el('div', null, [el('p', { class: 'loading', text: 'Loading…' })]);
+  card.appendChild(el('div', { class: 'toolbar' }, [
+    el('label', null, ['Range ', rangeSel]), el('label', null, ['Show ', filterSel])]));
+  card.appendChild(body);
+  main.appendChild(card);
+  function load() {
+    clear(body); body.appendChild(el('p', { class: 'loading', text: 'Loading…' }));
+    var from = mondayOfISO(todayISO());
+    var to = addDaysISO(todayISO(), Number(rangeSel.value));
+    var outIds = state.statuses.filter(isAbsenceStatus).map(function (x) { return x.id; });
+    Promise.all([
+      fetchAllRows(function () { return sb.from('assignments').select('person_id,date,half,status_id')
+        .gte('date', from).lte('date', to).in('status_id', outIds).order('date').order('person_id').order('half'); }),
+      fetchAllRows(function () { return sb.from('coverage_notes').select('*')
+        .gte('week_start', from).lte('week_start', to).order('week_start').order('person_id'); })
+    ]).then(function (res) {
+      var notes = {};
+      res[1].forEach(function (c) { notes[c.person_id + '|' + c.week_start] = c; });
+      var groups = {};
+      res[0].forEach(function (a) {
+        var wk = mondayOfISO(a.date), key = a.person_id + '|' + wk;
+        if (!groups[key]) groups[key] = { person_id: a.person_id, week: wk, entries: [] };
+        groups[key].entries.push({ date: a.date, half: a.half });
+      });
+      var rows = Object.keys(groups).map(function (key) {
+        var g = groups[key], cov = notes[key] || {};
+        g.name = personName(g.person_id);
+        g.dates = collapseAbsenceDates(g.entries, g.week);
+        g.note = cov.note_override || '';
+        g.coverage = cov.coverage_text || '';
+        g.missingCoverage = !g.coverage.trim();
+        g.missingNote = !g.note.trim();
+        return g;
+      }).filter(function (g) {
+        if (filterSel.value === 'coverage') return g.missingCoverage;
+        if (filterSel.value === 'note') return g.missingNote;
+        return g.missingCoverage || g.missingNote;
+      }).sort(function (a, b) { return a.week === b.week ? a.name.localeCompare(b.name) : (a.week < b.week ? -1 : 1); });
+      clear(body);
+      body.appendChild(el('p', { text: rows.length + ' gap' + (rows.length === 1 ? '' : 's') + ' found.' }));
+      if (!rows.length) { body.appendChild(el('p', { class: 'muted', text: '✓ Nothing missing in this range.' })); return; }
+      var table = el('table', { 'aria-label': 'Coverage gaps' });
+      table.appendChild(el('tr', null, ['Name', 'Dates', 'Missing', 'Note', 'Coverage', ''].map(function (h) {
+        return el('th', { text: h, scope: 'col' }); })));
+      rows.forEach(function (g) {
+        var missing = [g.missingCoverage ? 'Coverage' : '', g.missingNote ? 'Note' : ''].filter(Boolean).join(' + ');
+        table.appendChild(el('tr', null, [
+          el('td', { text: g.name }), el('td', { text: g.dates }),
+          el('td', { class: 'error-text', text: missing }),
+          el('td', { text: g.note || '—' }), el('td', { text: g.coverage || '—' }),
+          el('td', null, [el('button', { type: 'button', class: 'secondary', text: 'Edit week', onclick: function () {
+            state.editWeekStart = g.week; storeWeek('turfland-edit-week', g.week);
+            state.view = 'edit'; renderNav(); renderView();
+          } })])
+        ]));
+      });
+      body.appendChild(el('div', { class: 'table-wrap' }, [table]));
+    }).catch(function (e) { clear(body); body.appendChild(el('p', { class: 'error-text', text: errText(e) })); });
+  }
+  rangeSel.addEventListener('change', load);
+  filterSel.addEventListener('change', load);
+  load();
+}
+
 function renderView() {
   var main = $('app');
   if (!configReady) {
@@ -4090,6 +4169,7 @@ function renderView() {
     case 'admin': if (isAdmin()) renderAdmin(main); else state.view = 'week', renderWeek(main); break;
     case 'template': if (isEditor()) renderTemplate(main); else state.view = 'week', renderWeek(main); break;
     case 'inpatient': if (isEditor()) renderInpatient(main); else state.view = 'week', renderWeek(main); break;
+    case 'coverage-gaps': if (isEditor()) renderCoverageGaps(main); else state.view = 'week', renderWeek(main); break;
     case 'account': if (isSignedIn()) renderAccount(main); else state.view = 'week', renderWeek(main); break;
     default: renderWeek(main);
   }
