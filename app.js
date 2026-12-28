@@ -101,6 +101,13 @@ var OUTAGES_FALLBACK = 'https://bit.ly/dfcmCoverageFY27';
 function isEditor() { return !!(state.profile && state.profile.active && (state.profile.role === 'editor' || state.profile.role === 'admin')); }
 function isSignedIn() { return !!(state.profile && state.profile.active); }
 function isAdmin() { return isEditor() && state.profile.role === 'admin'; }
+function isResidencyCoordinator() {
+  return !!(state.profile && state.profile.active && state.profile.role === 'residency_coordinator');
+}
+function canEditBlocks() { return isEditor() || isResidencyCoordinator(); }
+var ROLE_LABELS = { viewer: 'viewer', editor: 'editor', admin: 'admin',
+  residency_coordinator: 'Residency Coordinator' };
+function roleLabel(role) { return ROLE_LABELS[role] || role; }
 function outagesUrl() { return state.settings.outages_url || OUTAGES_FALLBACK; }
 
 function showMessage(text, kind) {
@@ -311,7 +318,7 @@ function renderAuth() {
         }
         toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
       } },
-      [(state.profile.display_name || state.profile.username) + ' (' + state.profile.role + ') ▾']);
+      [(state.profile.display_name || state.profile.username) + ' (' + roleLabel(state.profile.role) + ') ▾']);
     wrap.appendChild(toggle);
     area.appendChild(wrap);
     menu.classList.add('account-menu');
@@ -523,6 +530,8 @@ function navItems() {
   if (isEditor()) {
     items.push(['edit', 'Edit Week'], ['people-editor', 'People Editor'],
       ['rotations-editor', 'Rotation Blocks'], ['template', 'Master Template'], ['inpatient', 'Inpatient Coverage'], ['changelog', 'Change Log'], ['account', 'Account']);
+  } else if (isResidencyCoordinator()) {
+    items.push(['rotations-editor', 'Rotation Blocks'], ['account', 'Account']);
   }
   if (isAdmin()) items.push(['admin', 'Manage Accounts']);
   return items;
@@ -545,11 +554,11 @@ function renderNav() {
     }, [item[1]]);
   }
   PUBLIC_VIEWS.forEach(function (item) { nav.appendChild(navBtn(item)); });
-  if (!isEditor()) return;
-  // Everything editor/admin lives in one dropdown
-  var tools = [['edit', 'Edit Week'], ['people-editor', 'People Editor'],
+  if (!canEditBlocks()) return;
+  // Editors/admins get every tool; Residency Coordinators only Rotation Blocks.
+  var tools = isEditor() ? [['edit', 'Edit Week'], ['people-editor', 'People Editor'],
     ['rotations-editor', 'Rotation Blocks'], ['template', 'Master Template'], ['inpatient', 'Inpatient Coverage'],
-    ['changelog', 'Change Log']];
+    ['changelog', 'Change Log']] : [['rotations-editor', 'Rotation Blocks']];
   if (isAdmin()) tools.push(['admin', 'Manage Accounts' + (state._reqCount ? ' 🔴' + state._reqCount : '')]);
   var toolsActive = tools.some(function (t) { return t[0] === state.view; });
   var wrap = el('span', { class: 'nav-menu-wrap' });
@@ -2595,7 +2604,7 @@ function renderResidentBlocks(main) {
     });
     clear(main);
     main.appendChild(el('h2', { text: 'Resident Blocks' }));
-    if (isEditor()) main.appendChild(el('p', { class: 'muted small',
+    if (canEditBlocks()) main.appendChild(el('p', { class: 'muted small',
       text: 'Free text — click a cell, type the rotation, and tab/click away to save. Clear a cell to remove it.' }));
     if (years.length > 1) {
       var fySel = el('select', { 'aria-label': 'Fiscal year' });
@@ -2649,7 +2658,7 @@ function renderResidentBlocks(main) {
           var extra = rows.filter(function (r) { return r !== mainRow; })
             .map(function (r) { return r.rotation_text; }).filter(Boolean).join(' / ');
           var text = mainRow ? (mainRow.rotation_text || '') : '';
-          if (isEditor()) {
+          if (canEditBlocks()) {
             var input = el('input', { type: 'text', class: 'block-cell', value: text,
               'aria-label': person.display_name + ' ' + (b.label || 'block') + ' rotation' });
             input.addEventListener('change', function () {
@@ -3662,12 +3671,12 @@ function renderAdmin(main) {
       (data.editors || []).forEach(function (ed) {
         var actions = el('td');
         var roleSel = el('select', { 'aria-label': 'Role for ' + ed.username });
-        ['viewer', 'editor', 'admin'].forEach(function (r) { roleSel.appendChild(el('option', { value: r, text: r })); });
+        [['viewer', 'viewer'], ['residency_coordinator', 'Residency Coordinator'], ['editor', 'editor'], ['admin', 'admin']].forEach(function (r) { roleSel.appendChild(el('option', { value: r[0], text: r[1] })); });
         roleSel.value = ed.role;
         if (state.profile && ed.username === state.profile.username) { roleSel.disabled = true; roleSel.title = 'Your own admin role is locked'; }
         roleSel.addEventListener('change', function () {
           callManageEditors({ action: 'set-role', username: ed.username, role: roleSel.value })
-            .then(function () { ok(ed.username + ' is now ' + roleSel.value + '.'); load(); }).catch(fail);
+            .then(function () { ok(ed.username + ' is now ' + roleLabel(roleSel.value) + '.'); load(); }).catch(fail);
         });
         actions.appendChild(roleSel);
         actions.appendChild(el('button', { type: 'button', class: 'secondary',
@@ -3683,7 +3692,7 @@ function renderAdmin(main) {
         } }));
         table.appendChild(el('tr', null, [
           el('td', { text: ed.username }), el('td', { text: ed.display_name || '' }),
-          el('td', { text: ed.role }), el('td', { text: ed.active ? 'Yes' : 'No' }), actions
+          el('td', { text: roleLabel(ed.role) }), el('td', { text: ed.active ? 'Yes' : 'No' }), actions
         ]));
       });
       listCard.appendChild(el('div', { class: 'table-wrap' }, [table]));
@@ -3692,7 +3701,7 @@ function renderAdmin(main) {
   createCard.appendChild(el('h3', { text: 'Add account' }));
   var u = textField('Username', ''), dn = textField('Display name', ''),
       pw = textField('Password (at least 8 characters)', '', { type: 'password' });
-  var role = selectField('Role', [['viewer', 'viewer'], ['editor', 'editor'], ['admin', 'admin']], 'viewer');
+  var role = selectField('Role', [['viewer', 'viewer'], ['residency_coordinator', 'Residency Coordinator'], ['editor', 'editor'], ['admin', 'admin']], 'viewer');
   createCard.appendChild(el('div', { class: 'field-row' }, [u.wrap, dn.wrap, pw.wrap, role.wrap]));
   createCard.appendChild(el('div', { class: 'toolbar' }, [
     el('button', { type: 'button', text: 'Create account', onclick: function () {
@@ -3903,7 +3912,7 @@ function renderAccount(main) {
   var card = el('div', { class: 'card' });
   card.appendChild(el('h2', { text: 'Account' }));
   card.appendChild(el('p', { text: 'Signed in as ' + (state.profile.display_name || state.profile.username) +
-    ' (' + state.profile.username + ', ' + state.profile.role + ').' }));
+    ' (' + state.profile.username + ', ' + roleLabel(state.profile.role) + ').' }));
   var acctStatus = el('p', { class: 'acct-status', 'aria-live': 'polite' });
   card.appendChild(acctStatus);
   function acctMsg(text, ok) {
@@ -4037,7 +4046,7 @@ function renderView() {
     case 'people': if (isEditor()) renderPeople(main); else state.view = 'week', renderWeek(main); break;
     case 'edit': if (isEditor()) renderEditWeek(main); else state.view = 'week', renderWeek(main); break;
     case 'people-editor': if (isEditor()) renderPeopleEditor(main); else state.view = 'week', renderWeek(main); break;
-    case 'rotations-editor': if (isEditor()) renderRotationsEditor(main); else state.view = 'week', renderWeek(main); break;
+    case 'rotations-editor': if (canEditBlocks()) renderRotationsEditor(main); else state.view = 'week', renderWeek(main); break;
     case 'changelog': if (isEditor()) renderChangeLog(main); else state.view = 'week', renderWeek(main); break;
     case 'admin': if (isAdmin()) renderAdmin(main); else state.view = 'week', renderWeek(main); break;
     case 'template': if (isEditor()) renderTemplate(main); else state.view = 'week', renderWeek(main); break;

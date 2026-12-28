@@ -21,7 +21,7 @@ create table if not exists public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
   username text unique not null,
   display_name text,
-  role text not null check (role in ('admin', 'editor')),
+  role text not null check (role in ('admin', 'editor', 'viewer', 'residency_coordinator')),
   active boolean not null default true,
   created_at timestamptz not null default now()
 );
@@ -206,10 +206,28 @@ as $$
   );
 $$;
 
+create or replace function public.can_edit_blocks()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.profiles
+    where id = auth.uid()
+      and active
+      and role in ('admin', 'editor', 'residency_coordinator')
+  );
+$$;
+
 revoke all on function public.is_editor() from public;
 revoke all on function public.is_admin() from public;
+revoke all on function public.can_edit_blocks() from public;
 grant execute on function public.is_editor() to anon, authenticated;
 grant execute on function public.is_admin() to anon, authenticated;
+grant execute on function public.can_edit_blocks() to anon, authenticated;
 
 -- ------------------------------------------------------------- triggers
 
@@ -350,6 +368,23 @@ begin
       || 'using (public.is_editor())',
       t || '_editor_delete', t
     );
+  end loop;
+end;
+$$;
+
+-- Residency Coordinators may also write Resident/Rotation Blocks.
+do $$
+declare
+  t text;
+begin
+  foreach t in array array['rotation_blocks', 'rotations']
+  loop
+    execute format('drop policy if exists %I on public.%I', t || '_editor_insert', t);
+    execute format('create policy %I on public.%I for insert to authenticated with check (public.can_edit_blocks())', t || '_editor_insert', t);
+    execute format('drop policy if exists %I on public.%I', t || '_editor_update', t);
+    execute format('create policy %I on public.%I for update to authenticated using (public.can_edit_blocks()) with check (public.can_edit_blocks())', t || '_editor_update', t);
+    execute format('drop policy if exists %I on public.%I', t || '_editor_delete', t);
+    execute format('create policy %I on public.%I for delete to authenticated using (public.can_edit_blocks())', t || '_editor_delete', t);
   end loop;
 end;
 $$;
