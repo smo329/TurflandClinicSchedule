@@ -712,3 +712,17 @@ html[data-theme="dark"] .absence-entry.missing-note{background:#3d2426}
 .absence-edit-entry input,.absence-edit-entry select{width:100%;box-sizing:border-box}
 .absence-edit-actions{text-align:right}
 .coverage-chip{display:inline-flex;align-items:center;gap:2px;white-space:nowrap}
+
+html[data-theme="dark"] .banner{background:#1e3049;color:#e8eef4;border-color:#35506e}
+html[data-theme="dark"] .banner-ok{background:#1c3a26;color:#cdeeb0;border-color:#356b45}
+html[data-theme="dark"] .banner-warning{background:#4a3f14;color:#ffe9a8;border-color:#7a651f}
+html[data-theme="dark"] .banner-error{background:#3d2426;color:#ffc9c9;border-color:#7a3a3f}
+html[data-theme="dark"] button.secondary,html[data-theme="dark"] .btn.secondary{background:#18222f;color:#9ecbff}
+html[data-theme="dark"] button.secondary:hover,html[data-theme="dark"] .btn.secondary:hover{background:#24384f}
+html[data-theme="dark"] button.danger{background:#18222f;color:#ff9c9c}
+html[data-theme="dark"] .chip,html[data-theme="dark"] .status-chip{background:#24384f;color:#e8eef4}
+html[data-theme="dark"] .suggestion{background:#332b12;color:#ffe9a8;border-color:#7a651f}
+html[data-theme="dark"] .ratio-ok{background:#274d2d;color:#cdeeb0}
+html[data-theme="dark"] .ratio-bad{background:#5a2b2e;color:#ffc9c9}
+html[data-theme="dark"] .error-text{color:#ff9c9c}
+html[data-theme="dark"] .ok-text{color:#9ccc9c}
