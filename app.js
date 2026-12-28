@@ -105,7 +105,7 @@ function isResidencyCoordinator() {
   return !!(state.profile && state.profile.active && state.profile.role === 'residency_coordinator');
 }
 function canEditBlocks() { return isEditor() || isResidencyCoordinator(); }
-var ROLE_LABELS = { viewer: 'viewer', editor: 'editor', admin: 'admin',
+var ROLE_LABELS = { viewer: 'Viewer', editor: 'Editor', admin: 'Admin',
   residency_coordinator: 'Residency Coordinator' };
 function roleLabel(role) { return ROLE_LABELS[role] || role; }
 function outagesUrl() { return state.settings.outages_url || OUTAGES_FALLBACK; }
@@ -3671,7 +3671,7 @@ function renderAdmin(main) {
       (data.editors || []).forEach(function (ed) {
         var actions = el('td');
         var roleSel = el('select', { 'aria-label': 'Role for ' + ed.username });
-        [['viewer', 'viewer'], ['residency_coordinator', 'Residency Coordinator'], ['editor', 'editor'], ['admin', 'admin']].forEach(function (r) { roleSel.appendChild(el('option', { value: r[0], text: r[1] })); });
+        [['viewer', 'Viewer'], ['residency_coordinator', 'Residency Coordinator'], ['editor', 'Editor'], ['admin', 'Admin']].forEach(function (r) { roleSel.appendChild(el('option', { value: r[0], text: r[1] })); });
         roleSel.value = ed.role;
         if (state.profile && ed.username === state.profile.username) { roleSel.disabled = true; roleSel.title = 'Your own admin role is locked'; }
         roleSel.addEventListener('change', function () {
@@ -3701,7 +3701,7 @@ function renderAdmin(main) {
   createCard.appendChild(el('h3', { text: 'Add account' }));
   var u = textField('Username', ''), dn = textField('Display name', ''),
       pw = textField('Password (at least 8 characters)', '', { type: 'password' });
-  var role = selectField('Role', [['viewer', 'viewer'], ['residency_coordinator', 'Residency Coordinator'], ['editor', 'editor'], ['admin', 'admin']], 'viewer');
+  var role = selectField('Role', [['viewer', 'Viewer'], ['residency_coordinator', 'Residency Coordinator'], ['editor', 'Editor'], ['admin', 'Admin']], 'viewer');
   createCard.appendChild(el('div', { class: 'field-row' }, [u.wrap, dn.wrap, pw.wrap, role.wrap]));
   createCard.appendChild(el('div', { class: 'toolbar' }, [
     el('button', { type: 'button', text: 'Create account', onclick: function () {
