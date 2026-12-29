@@ -731,3 +731,13 @@ html[data-theme="dark"] .cov-coverer{background:#1c3a26;color:#cdeeb0}
 html[data-theme="dark"] .current-row{background:#1e3a5f;color:#e8eef4}
 html[data-theme="dark"] .block-cell:hover,html[data-theme="dark"] .block-cell:focus{background:#101a26;color:#e8eef4}
 html[data-theme="dark"] .theme-picker-menu{background:#18222f;color:#e8eef4}
+@media print{
+  body.print-portrait .pt-header{margin-bottom:2px}
+  body.print-portrait .pt-title{font-size:13pt;line-height:1}
+  body.print-portrait .pt-subtitle{font-size:8.5pt;line-height:1.1}
+  body.print-portrait .print-portrait-table{font-size:6.5pt;line-height:1.02}
+  body.print-portrait .print-portrait-table th,body.print-portrait .print-portrait-table td{padding:0 1px}
+  body.print-portrait .print-portrait-table .pt-day{font-size:8pt}
+  body.print-portrait .print-portrait-table .pt-cell{min-height:0}
+  body.print-portrait .print-portrait-table .pt-cell .pt-names{min-height:19px;padding-top:1px;padding-bottom:1px}
+}
