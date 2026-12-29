@@ -735,7 +735,8 @@ html[data-theme="dark"] .theme-picker-menu{background:#18222f;color:#e8eef4}
   body.print-portrait .pt-header{margin-bottom:2px}
   body.print-portrait .pt-title{font-size:13pt;line-height:1}
   body.print-portrait .pt-subtitle{font-size:8.5pt;line-height:1.1}
-  body.print-portrait .print-portrait-table{font-size:6.5pt;line-height:1.02}
+  body.print-portrait .print-portrait-table{font-size:7.5pt;line-height:1.05}
+  body.print-portrait .print-portrait-table th,body.print-portrait .print-portrait-table td{font-size:7.5pt}
   body.print-portrait .print-portrait-table th,body.print-portrait .print-portrait-table td{padding:0 1px}
   body.print-portrait .print-portrait-table .pt-day{font-size:8pt}
   body.print-portrait .print-portrait-table .pt-cell{min-height:0}
