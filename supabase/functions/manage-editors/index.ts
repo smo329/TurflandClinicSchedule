@@ -64,23 +64,31 @@ async function sha256Hex(text: string): Promise<string> {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 // Quiet abuse protection for the public (no-login) actions: at most `limit`
-// calls per 15 minutes per IP and per identifier. Keys are hashed, so no
-// IPs or usernames are stored in plain text.
+// calls per 15 minutes per identifier, and at most `ipLimit` per IP. The IP
+// cap is deliberately higher: clinic staff share one outward connection, so
+// a per-IP cap equal to the per-person cap would block the 6th innocent
+// account request in a rollout burst. Keys are hashed, so no IPs or
+// usernames are stored in plain text.
 async function rateLimited(
   admin: ReturnType<typeof createClient>, req: Request,
-  action: string, identifier: string, limit: number,
+  action: string, identifier: string, limit: number, ipLimit: number = limit,
 ): Promise<boolean> {
   const ip = (req.headers.get("cf-connecting-ip") ??
+    req.headers.get("x-real-ip") ??
     (req.headers.get("x-forwarded-for") ?? "").split(",")[0]).trim() || "unknown";
   const now = Date.now();
-  for (const raw of [`${action}:ip:${ip}`, `${action}:id:${identifier.toLowerCase()}`]) {
+  const checks: Array<[string, number]> = [
+    [`${action}:ip:${ip}`, ipLimit],
+    [`${action}:id:${identifier.toLowerCase()}`, limit],
+  ];
+  for (const [raw, cap] of checks) {
     const key = await sha256Hex(raw);
     const { data } = await admin.from("rate_limits").select("window_start,count")
       .eq("key", key).maybeSingle();
     if (!data || now - new Date(data.window_start).getTime() > 15 * 60 * 1000) {
       await admin.from("rate_limits").upsert(
         { key, window_start: new Date(now).toISOString(), count: 1 }, { onConflict: "key" });
-    } else if (data.count >= limit) {
+    } else if (data.count >= cap) {
       return true;
     } else {
       await admin.from("rate_limits").update({ count: data.count + 1 }).eq("key", key);
@@ -130,8 +138,11 @@ Deno.serve(async (req: Request) => {
   if (pub && ["request-account","get-question","reset-with-answer"].includes(pub.action ?? "")) {
     const adminP = createClient(supabaseUrl, serviceRoleKey, { auth:{autoRefreshToken:false,persistSession:false} });
     const pubLimit = pub.action === "get-question" ? 10 : 5;
+    // Shared-connection caps: room for a clinic-wide rollout burst, still a
+    // hard stop on bulk abuse from one connection.
+    const pubIpLimit = pub.action === "reset-with-answer" ? 30 : 60;
     const pubId = (pub.username ?? pub.email ?? pub.name ?? "").trim();
-    if (await rateLimited(adminP, req, pub.action ?? "", pubId, pubLimit)) {
+    if (await rateLimited(adminP, req, pub.action ?? "", pubId, pubLimit, pubIpLimit)) {
       return fail("Too many tries. Wait a few minutes and try again.", 429);
     }
     async function hashAns(a:string){ const buf=await crypto.subtle.digest("SHA-256", new TextEncoder().encode(a.trim().toLowerCase())); return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join(""); }
