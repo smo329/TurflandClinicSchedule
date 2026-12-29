@@ -2262,7 +2262,7 @@ function drawEditWeek(main, d) {
         gr.appendChild(td); table.appendChild(gr);
       }
       var tr = el('tr');
-      tr.appendChild(el('td', { text: person.display_name }));
+      tr.appendChild(el('td', { text: personName(person.id) }));
       for (var di2 = 0; di2 < 5; di2++) {
         (function (di2) {
           ['AM', 'PM'].forEach(function (half) {
@@ -3383,7 +3383,7 @@ function renderTemplate(main) {
         var gtd = el('td', { class: person.team ? 'team-bg-' + person.team : '', text: group }); gtd.colSpan = 11;
         gr.appendChild(gtd); table.appendChild(gr);
       }
-      var tr = el('tr', { 'data-type': person.type, 'data-person': person.id }, [el('td', { text: person.display_name })]);
+      var tr = el('tr', { 'data-type': person.type, 'data-person': person.id }, [el('td', { text: personName(person.id) })]);
       for (var wd = 1; wd <= 5; wd++) (function (wd) {
         ['AM', 'PM'].forEach(function (half) {
           var td = el('td');
