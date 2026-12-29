@@ -4086,17 +4086,23 @@ function renderCoverageGaps(main) {
     el('label', null, ['Range ', rangeSel]), el('label', null, ['Show ', filterSel])]));
   card.appendChild(body);
   main.appendChild(card);
+  var loadSeq = 0;
   function load() {
+    var seq = ++loadSeq;
     clear(body); body.appendChild(el('p', { class: 'loading', text: 'Loading…' }));
-    var from = mondayOfISO(todayISO());
-    var to = addDaysISO(todayISO(), Number(rangeSel.value));
+    var today = todayISO();
+    var from = mondayOfISO(today);
+    var to = addDaysISO(today, Number(rangeSel.value));
     var outIds = state.statuses.filter(isAbsenceStatus).map(function (x) { return x.id; });
     Promise.all([
       fetchAllRows(function () { return sb.from('assignments').select('person_id,date,half,status_id')
         .gte('date', from).lte('date', to).in('status_id', outIds).order('date').order('person_id').order('half'); }),
       fetchAllRows(function () { return sb.from('coverage_notes').select('*')
-        .gte('week_start', from).lte('week_start', to).order('week_start').order('person_id'); })
+        .gte('week_start', from).lte('week_start', to).order('week_start').order('person_id'); }),
+      fetchAllRows(function () { return sb.from('absences_manual').select('*')
+        .gte('week_start', from).lte('week_start', to).order('week_start').order('sort_order'); })
     ]).then(function (res) {
+      if (seq !== loadSeq) return; // a newer range/filter load superseded this one
       var notes = {};
       res[1].forEach(function (c) { notes[c.person_id + '|' + c.week_start] = c; });
       var groups = {};
@@ -4107,6 +4113,9 @@ function renderCoverageGaps(main) {
       });
       var rows = Object.keys(groups).map(function (key) {
         var g = groups[key], cov = notes[key] || {};
+        // Upcoming only: drop already-passed days this week.
+        g.entries = g.entries.filter(function (e) { return e.date >= today; });
+        if (!g.entries.length) return null;
         g.name = personName(g.person_id);
         g.dates = collapseAbsenceDates(g.entries, g.week);
         g.note = cov.note_override || '';
@@ -4114,7 +4123,27 @@ function renderCoverageGaps(main) {
         g.missingCoverage = !g.coverage.trim();
         g.missingNote = !g.note.trim();
         return g;
-      }).filter(function (g) {
+      }).filter(Boolean);
+      // Coverage-note rows carrying absence dates but no Out cell that week
+      // (shown in Outages & Coverage, previously invisible here).
+      res[1].forEach(function (c) {
+        var key = c.person_id + '|' + c.week_start;
+        if (groups[key] || !c.dates_text) return;
+        rows.push({ person_id: c.person_id, week: c.week_start,
+          name: personName(c.person_id), dates: c.dates_text,
+          note: c.note_override || '', coverage: c.coverage_text || '',
+          missingCoverage: !(c.coverage_text || '').trim(),
+          missingNote: !(c.note_override || '').trim() });
+      });
+      // Manual absences (also shown in Outages & Coverage).
+      res[2].forEach(function (m) {
+        rows.push({ week: m.week_start, name: m.display_name,
+          dates: m.dates_text || '', note: m.note || '',
+          coverage: m.coverage_text || '',
+          missingCoverage: !(m.coverage_text || '').trim(),
+          missingNote: !(m.note || '').trim() });
+      });
+      rows = rows.filter(function (g) {
         if (filterSel.value === 'coverage') return g.missingCoverage;
         if (filterSel.value === 'note') return g.missingNote;
         return g.missingCoverage || g.missingNote;
@@ -4138,7 +4167,7 @@ function renderCoverageGaps(main) {
         ]));
       });
       body.appendChild(el('div', { class: 'table-wrap' }, [table]));
-    }).catch(function (e) { clear(body); body.appendChild(el('p', { class: 'error-text', text: errText(e) })); });
+    }).catch(function (e) { if (seq !== loadSeq) return; clear(body); body.appendChild(el('p', { class: 'error-text', text: errText(e) })); });
   }
   rangeSel.addEventListener('change', load);
   filterSel.addEventListener('change', load);
