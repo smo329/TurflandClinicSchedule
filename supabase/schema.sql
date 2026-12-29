@@ -517,3 +517,15 @@ create table if not exists public.rate_limits (
 );
 alter table public.rate_limits enable row level security;
 grant all on public.rate_limits to service_role;
+
+
+-- Change Log tracking for rotations / blocks / manual absences
+drop trigger if exists rotations_log_change on public.rotations;
+create trigger rotations_log_change after insert or update or delete on public.rotations
+  for each row execute function public.log_change();
+drop trigger if exists rotation_blocks_log_change on public.rotation_blocks;
+create trigger rotation_blocks_log_change after insert or update or delete on public.rotation_blocks
+  for each row execute function public.log_change();
+drop trigger if exists absences_manual_log_change on public.absences_manual;
+create trigger absences_manual_log_change after insert or update or delete on public.absences_manual
+  for each row execute function public.log_change();

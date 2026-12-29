@@ -3765,7 +3765,8 @@ function renderChangeLog(main) {
   var uploadedRows = null;
   var TABLE_LABELS = { assignments: 'Schedule', people: 'People', coverage_notes: 'Absence coverage',
     default_patterns: 'Master Template', inpatient_coverage: 'Inpatient Coverage',
-    rotation_templates: 'Rotation templates' };
+    rotation_templates: 'Rotation templates', rotations: 'Resident Blocks',
+    rotation_blocks: 'Rotation Blocks', absences_manual: 'Manual absences' };
   function plainDetail(r) {
     var d = r.new_value || r.old_value || {};
     var old = r.old_value || {};
@@ -3789,6 +3790,13 @@ function renderChangeLog(main) {
     if (r.table_name === 'people') return (d.display_name || (d.person_id ? person : 'Person')) + ' updated';
     if (r.table_name === 'coverage_notes') return person + ' absence note/coverage updated';
     if (r.table_name === 'rotation_templates') return 'Template ' + (d.name || '') + ' updated';
+    if (r.table_name === 'rotations') return person + ' rotation ' +
+      (r.new_value ? 'set to ' + (d.rotation_text || '(blank)') : 'cleared');
+    if (r.table_name === 'rotation_blocks') return 'Block ' + (d.label || '') + ' ' +
+      (!r.old_value ? 'created' : !r.new_value ? 'deleted' : 'dates updated') +
+      (d.start_date ? ' (' + fmtShort(d.start_date) + ' – ' + fmtShort(d.end_date) + ')' : '');
+    if (r.table_name === 'absences_manual') return 'Manual absence ' + (d.display_name || '') + ' ' +
+      (!r.old_value ? 'added' : !r.new_value ? 'deleted' : 'updated');
     return TABLE_LABELS[r.table_name] || r.table_name || 'Record updated';
   }
   function parseChangeLogCsv(text) {
