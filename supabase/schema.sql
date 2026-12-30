@@ -531,5 +531,6 @@ create trigger absences_manual_log_change after insert or update or delete on pu
   for each row execute function public.log_change();
 
 insert into public.statuses (name, category, components, counts_in_clinic_total, is_absence, sort_order, active)
-values ('Interview Lead', 'other', array['Interview Lead'], false, false, 90, true)
+values ('Lead Resident', 'other', array['Lead Resident'], false, false, 90, true),
+  ('Lead Faculty', 'other', array['Lead Faculty'], false, false, 91, true)
 on conflict (name) do nothing;
