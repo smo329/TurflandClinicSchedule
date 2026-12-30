@@ -129,7 +129,7 @@ function hasComponent(status, names) {
   var comps = componentsOf(status).map(function (c) { return c.toLowerCase(); });
   return names.some(function (n) { return comps.indexOf(n.toLowerCase()) !== -1; });
 }
-var CLINIC_EXCLUSIONS = ['Admin', 'Preceptor', 'Out', 'Inpatient', 'Polk Dalton', 'Shadow/Orient', 'Holiday', 'HOLIDAY', 'FAO'];
+var CLINIC_EXCLUSIONS = ['Admin', 'Preceptor', 'Out', 'Inpatient', 'Polk Dalton', 'Shadow/Orient', 'Holiday', 'HOLIDAY', 'FAO', 'Interview Lead'];
 function countsInClinicTotal(person, status) {
   if (!person || !status) return false;
   if (person.type === 'Resident') return hasComponent(status, ['Clinic', 'Same Day Clinic']);
@@ -509,6 +509,15 @@ function loadProfile() {
     }
     state.profile = r.data;
     applyTheme(state.profile.theme || 'uk-blue');
+    if (state.profile.role === 'admin' && !state._interviewLeadChecked) {
+      state._interviewLeadChecked = true;
+      if (!state.statuses.some(function (x) { return x.name === 'Interview Lead'; })) {
+        return sb.from('statuses').insert({ name: 'Interview Lead', category: 'other',
+          components: ['Interview Lead'], counts_in_clinic_total: false,
+          is_absence: false, sort_order: 90, active: true })
+          .then(function (ir) { if (!ir.error) return loadReferenceData(); });
+      }
+    }
   }).catch(function (e) {
     state.profile = null;
     showMessage('Could not load your editor profile: ' + errText(e), 'error');
@@ -775,7 +784,7 @@ function drawWeek(main, d) {
         var rows = d.assignments.filter(function (a) { return a.date === date && a.half === half; });
         var total = 0;
         var teamLists = {}; TEAMS.forEach(function (t) { teamLists[t] = []; });
-        var preceptors = [], socialWork = [], pharmacy = [], specialty = [], inpatient = [];
+        var preceptors = [], socialWork = [], pharmacy = [], specialty = [], inpatient = [], interviewLeads = [];
         var residentSpecialties = {};
         rows.forEach(function (a) {
           var p0 = state.peopleById[a.person_id], s0 = state.statusById[a.status_id];
@@ -794,6 +803,7 @@ function drawWeek(main, d) {
             teamLists[person.team].push({ name: personName(person.id), tag: person.type === 'Resident' ? '' : person.type, sort: person });
           }
           if (hasComponent(status, ['Preceptor'])) preceptors.push({ name: personName(person.id), sort: person });
+          if (hasComponent(status, ['Interview Lead'])) interviewLeads.push({ name: personName(person.id), sort: person });
           if (person.type === 'Social Work' && (isClinicStatus(status) || hasComponent(status, ['Social Work']) || status.category === 'clinic')) {
             socialWork.push({ name: personName(person.id), tag: status.name, sort: person });
           }
@@ -801,7 +811,7 @@ function drawWeek(main, d) {
             pharmacy.push({ name: personName(person.id), tag: status.name, sort: person });
           }
           if (hasComponent(status, ['Inpatient'])) inpatient.push({ name: personName(person.id), sort: person });
-          var excluded = hasComponent(status, ['Out', 'Admin', 'Holiday', 'HOLIDAY', 'Inpatient', 'Preceptor']);
+          var excluded = hasComponent(status, ['Out', 'Admin', 'Holiday', 'HOLIDAY', 'Inpatient', 'Preceptor', 'Interview Lead']);
           var pureClinic = isClinicStatus(status) && componentsOf(status).every(function (c) {
             return ['clinic', 'same day clinic'].indexOf(c.toLowerCase()) !== -1;
           });
@@ -827,7 +837,7 @@ function drawWeek(main, d) {
         }).length;
         var isHolidayHalf = teamCount === 0 && holidayCount >= 5;
         halves[di + '|' + half] = { total: total, teamLists: teamLists, preceptors: preceptors,
-          socialWork: socialWork, pharmacy: pharmacy, specialty: specialty, inpatient: inpatient,
+          socialWork: socialWork, pharmacy: pharmacy, specialty: specialty, inpatient: inpatient, interviewLeads: interviewLeads,
           holiday: isHolidayHalf ? holidayName(date) : null };
         var halfDiv = el('div', { class: 'half' });
         halfDiv.appendChild(el('div', { class: 'half-head' }, [
@@ -847,7 +857,7 @@ function drawWeek(main, d) {
           teamCols.appendChild(col);
         });
         halfDiv.appendChild(teamCols);
-        [['Preceptors', preceptors], ['Social Work', socialWork], ['Pharmacy', pharmacy],
+        [['Preceptors', preceptors], ['Interview Leads', interviewLeads], ['Social Work', socialWork], ['Pharmacy', pharmacy],
          ['Specialty / Other', specialty], ['Inpatient', inpatient]].forEach(function (sec) {
           if (!sec[1].length) return;
           halfDiv.appendChild(el('p', { class: 'section-label', text: sec[0] }));
@@ -904,8 +914,13 @@ function drawWeek(main, d) {
       }
       pt.appendChild(tr);
     });
-    [['Preceptor', 'preceptors'], ['Social Work', 'socialWork'],
-     ['Pharmacy', 'pharmacy'], ['Specialty', 'specialty']].forEach(function (sec) {
+    var ptSections = [['Preceptor', 'preceptors']];
+    if ([0,1,2,3,4].some(function (di5) { return halves[di5 + '|' + half].interviewLeads.length; })) {
+      ptSections.push(['Interview Leads', 'interviewLeads']);
+    }
+    ptSections = ptSections.concat([['Social Work', 'socialWork'],
+     ['Pharmacy', 'pharmacy'], ['Specialty', 'specialty']]);
+    ptSections.forEach(function (sec) {
       var tr = el('tr');
       for (var di3 = 0; di3 < 5; di3++) {
         var h = halves[di3 + '|' + half];
@@ -989,6 +1004,10 @@ function drawWeek(main, d) {
       halfDiv.appendChild(teamNames);
       halfDiv.appendChild(el('div', { class: 'pl-label', text: half + ' Preceptors' }));
       halfDiv.appendChild(el('div', { class: 'pl-names', text: namesText(h.preceptors) }));
+      if (h.interviewLeads.length) {
+        halfDiv.appendChild(el('div', { class: 'pl-label', text: half + ' Interview Leads' }));
+        halfDiv.appendChild(el('div', { class: 'pl-names', text: namesText(h.interviewLeads) }));
+      }
       var swPh = el('div', { class: 'pl-two' });
       swPh.appendChild(el('span', null, [
         el('span', { class: 'pl-label', text: half + ' Social Work' }),
@@ -1815,12 +1834,12 @@ function renderPeople(main) {
 // ---------- Edit Week ----------
 var RESIDENT_STATUSES = ['Clinic', 'Admin', 'Out', 'Polk Dalton', 'Same Day Clinic',
   'Pediatrics', 'Transform Health', 'Derm', 'OBGYN', 'Inter. Med.', 'Inpatient',
-  'Holiday', 'Called In', 'FAO'];
+  'Holiday', 'Called In', 'Interview Lead', 'FAO'];
 // "With Resident" is auto-derived in the week view (a resident in the same
 // specialty clinic that half-day), so it is not a pickable faculty status.
 var FACULTY_STATUSES = ['Clinic', 'Preceptor', 'Admin', 'Out', 'Inpatient', 'Holiday',
   'Derm', 'Inter. Med.', 'OBGYN', 'Pediatrics', 'Polk Dalton', 'Same Day Clinic',
-  'Sports Med.', 'Transform Health', 'FAO'];
+  'Sports Med.', 'Transform Health', 'Interview Lead', 'FAO'];
 var APP_STATUSES = ['Clinic', 'Same Day Clinic', 'Admin', 'Out', 'Holiday', 'Shadow/Orient', 'Called In'];
 var SOCIAL_WORK_STATUSES = ['Clinic', 'Admin', 'Out', 'Holiday', 'Called In', 'Shadow/Orient'];
 var PHARMD_STATUSES = ['Clinic', 'Out', 'Called In', 'Holiday'];

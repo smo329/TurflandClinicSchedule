@@ -529,3 +529,7 @@ create trigger rotation_blocks_log_change after insert or update or delete on pu
 drop trigger if exists absences_manual_log_change on public.absences_manual;
 create trigger absences_manual_log_change after insert or update or delete on public.absences_manual
   for each row execute function public.log_change();
+
+insert into public.statuses (name, category, components, counts_in_clinic_total, is_absence, sort_order, active)
+values ('Interview Lead', 'other', array['Interview Lead'], false, false, 90, true)
+on conflict (name) do nothing;
