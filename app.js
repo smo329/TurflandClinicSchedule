@@ -1168,6 +1168,7 @@ function absencesPanel(d) {
   Object.keys(covByPerson).forEach(function (pid) {
     var cov = covByPerson[pid];
     if (!cov.dates_text) return; // orphan note/coverage with no absence dates
+    if (!(cov.note_override || '').trim() && !(cov.coverage_text || '').trim()) return; // empty leftover after Outs removed
     rows.push({
       person_id: pid,
       name: personName(pid), dates: cov.dates_text || '', note: cov.note_override || '',
@@ -2372,7 +2373,10 @@ function drawEditWeek(main, d) {
   d.coverageNotes.forEach(function (c) { covByPerson[c.person_id] = c; });
   var covPersonIds = {};
   Object.keys(derived).forEach(function (id) { covPersonIds[id] = true; });
-  Object.keys(covByPerson).forEach(function (id) { covPersonIds[id] = true; });
+  Object.keys(covByPerson).forEach(function (id) {
+    var c = covByPerson[id];
+    if ((c.note_override || '').trim() || (c.coverage_text || '').trim()) covPersonIds[id] = true;
+  });
   var covIds = Object.keys(covPersonIds);
   if (!covIds.length) covCard.appendChild(el('p', { class: 'muted', text: 'No absences this week.' }));
   covIds.forEach(function (pid) {
@@ -4137,6 +4141,7 @@ function renderCoverageGaps(main) {
       res[1].forEach(function (c) {
         var key = c.person_id + '|' + c.week_start;
         if (groups[key] || !c.dates_text) return;
+        if (!(c.note_override || '').trim() && !(c.coverage_text || '').trim()) return; // empty leftover after Outs removed
         rows.push({ person_id: c.person_id, week: c.week_start,
           name: personName(c.person_id), dates: c.dates_text,
           note: c.note_override || '', coverage: c.coverage_text || '',
