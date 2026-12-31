@@ -757,3 +757,7 @@ html[data-theme="dark"] .theme-picker-menu{background:#18222f;color:#e8eef4}
   body.print-landscape .pl-qr{margin:8px auto 0;padding:6px 16px;font-size:11pt;gap:14px}
   body.print-landscape .pl-qr img{width:72px;height:72px}
 }
+@media print{
+  /* Center landscape sheet vertically on the 11x17 page (Dec 31, 2026) */
+  body.print-landscape .print-landscape-sheet{display:flex!important;flex-direction:column;justify-content:center;min-height:10.15in;box-sizing:border-box}
+}
