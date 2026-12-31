@@ -742,3 +742,18 @@ html[data-theme="dark"] .theme-picker-menu{background:#18222f;color:#e8eef4}
   body.print-portrait .print-portrait-table .pt-cell{min-height:0}
   body.print-portrait .print-portrait-table .pt-cell .pt-names{min-height:19px;padding-top:1px;padding-bottom:1px}
 }
+@media print{
+  /* Landscape one-page budget: QR must share the 11x17 sheet (Dec 31, 2026) */
+  body.print-landscape .ls-title{font-size:15pt;line-height:1.1}
+  body.print-landscape .ls-subtitle{font-size:10pt;line-height:1.1}
+  body.print-landscape .pl-table{font-size:9pt;line-height:1.15}
+  body.print-landscape .pl-table th{font-size:13pt;padding:2px}
+  body.print-landscape .pl-total{padding:2px 5px}
+  body.print-landscape .pl-team-head{font-size:9pt}
+  body.print-landscape .pl-team-names{min-height:26px;padding:1px 2px;font-size:8.5pt;line-height:1.15}
+  body.print-landscape .pl-label{padding:2px 4px 0}
+  body.print-landscape .pl-names{padding:0 4px 1px}
+  body.print-landscape .pl-inpatient{padding:3px}
+  body.print-landscape .pl-qr{margin:8px auto 0;padding:6px 16px;font-size:11pt;gap:14px}
+  body.print-landscape .pl-qr img{width:72px;height:72px}
+}
