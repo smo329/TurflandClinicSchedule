@@ -1851,7 +1851,7 @@ var SOCIAL_WORK_STATUSES = ['Clinic', 'Admin', 'Out', 'Holiday', 'Called In', 'S
 var PHARMD_STATUSES = ['Clinic', 'Out', 'Called In', 'Holiday'];
 var WITH_RESIDENT_SPECIALTIES = ['Derm', 'Inter. Med.', 'OBGYN', 'Pediatrics',
   'Polk Dalton', 'Sports Med.', 'Transform Health'];
-function statusSelect(currentId, ariaLabel, person) {
+function statusSelect(currentId, ariaLabel, person, excludeNames) {
   var sel = el('select', { 'aria-label': ariaLabel });
   sel.appendChild(el('option', { value: '', text: '—' }));
   var allowed = !person ? null
@@ -1862,6 +1862,7 @@ function statusSelect(currentId, ariaLabel, person) {
     : person.type === 'PharmD' ? PHARMD_STATUSES : null;
   var list = state.statuses.filter(function (s) {
     if (String(s.id) === String(currentId)) return true; // never hide an existing value
+    if (excludeNames && excludeNames.indexOf(s.name) !== -1) return false;
     if (s.active === false) return false;
     return !allowed || allowed.indexOf(s.name) !== -1;
   });
@@ -3224,7 +3225,7 @@ function renderTemplate(main) {
           return t.id === tSel.value; })[0] || {}).name || '' })]);
         for (var wd = 1; wd <= 5; wd++) (function (wd) { ['AM', 'PM'].forEach(function (half) {
           var sel = statusSelect(cellMap[wd + '|' + half] || '',
-            'Template ' + DAY_NAMES[wd - 1] + ' ' + half, null);
+            'Template ' + DAY_NAMES[wd - 1] + ' ' + half, null, ['Lead Resident', 'Lead Faculty']);
           sel.addEventListener('change', function () {
             if (!sel.value) {
               delete cellMap[wd + '|' + half];
@@ -3458,7 +3459,8 @@ function renderTemplate(main) {
             var key = person.id + '|' + wd + '|' + half + '|' + group;
             if (g[1]) td.appendChild(el('label', { class: 'half-label', text: g[1] }));
             var sel = statusSelect(patterns[key] || '',
-              person.display_name + ' template ' + DAY_NAMES[wd - 1] + ' ' + half + ' ' + g[1], person);
+              person.display_name + ' template ' + DAY_NAMES[wd - 1] + ' ' + half + ' ' + g[1], person,
+              ['Lead Resident', 'Lead Faculty']);
             sel.addEventListener('change', function () {
               sel.disabled = true;
               var done = function () { sel.disabled = false; };
